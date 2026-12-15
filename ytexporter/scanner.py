@@ -13,6 +13,7 @@ from ytexporter.db import Database
 VIDEO_EXTENSIONS = frozenset(
     {".mp4", ".mkv", ".mov", ".avi", ".webm", ".flv", ".wmv", ".ts", ".m4v"}
 )
+TEMP_MERGE_MARKER = ".merging.tmp."
 MAX_TITLE_LEN = 100
 RECORDING_GRACE_SECONDS = 10.0
 
@@ -69,6 +70,8 @@ def scan_folder(
             if not entry.is_file():
                 continue
             if entry.suffix.lower() not in VIDEO_EXTENSIONS:
+                continue
+            if TEMP_MERGE_MARKER in entry.name.lower():
                 continue
             stat = entry.stat()
         except OSError:

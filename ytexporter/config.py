@@ -10,6 +10,9 @@ from pathlib import Path
 VALID_PRIVACY = ("private", "unlisted", "public")
 VALID_CHUNK_MB = (8, 16, 32, 64)
 VALID_LANGUAGES = ("", "en", "ru")
+VALID_MERGE_CONTAINERS = ("mkv", "mp4")
+VALID_MERGE_MODES = ("auto", "copy", "av1_amf", "hevc_amf", "h264_amf", "libx264")
+VALID_MERGE_QUALITIES = ("high", "balanced", "compact")
 MIN_CONCURRENT = 1
 MAX_CONCURRENT = 4
 
@@ -45,7 +48,17 @@ class AppConfig:
     default_description: str = ""
     default_tags: str = ""
     recursive_scan: bool = True
+    hide_completed: bool = True
     language: str = ""
+    merge_output_dir: str = ""
+    merge_container: str = "mkv"
+    merge_mode: str = "auto"
+    merge_quality: str = "balanced"
+    merge_chapters: bool = True
+    merge_auto_hide_sources: bool = True
+    ffmpeg_path: str = ""
+    window_width: int = 1280
+    window_height: int = 860
     host: str = "127.0.0.1"
     port: int = 8765
 
@@ -58,6 +71,17 @@ class AppConfig:
         lang = str(self.language or "").strip().lower()
         if lang not in VALID_LANGUAGES:
             lang = ""
+        container = str(self.merge_container or "mkv").strip().lower()
+        if container not in VALID_MERGE_CONTAINERS:
+            container = "mkv"
+        mode = str(self.merge_mode or "auto").strip().lower()
+        if mode not in VALID_MERGE_MODES:
+            mode = "auto"
+        quality = str(self.merge_quality or "balanced").strip().lower()
+        if quality not in VALID_MERGE_QUALITIES:
+            quality = "balanced"
+        win_w = max(860, min(3840, int(self.window_width or 1280)))
+        win_h = max(600, min(2160, int(self.window_height or 860)))
         port = int(self.port) if 1024 <= int(self.port) <= 65535 else 8765
         return AppConfig(
             watch_folder=str(self.watch_folder or "").strip(),
@@ -67,7 +91,17 @@ class AppConfig:
             default_description=str(self.default_description or "").strip()[:5000],
             default_tags=str(self.default_tags or "").strip()[:500],
             recursive_scan=bool(self.recursive_scan),
+            hide_completed=bool(self.hide_completed),
             language=lang,
+            merge_output_dir=str(self.merge_output_dir or "").strip(),
+            merge_container=container,
+            merge_mode=mode,
+            merge_quality=quality,
+            merge_chapters=bool(self.merge_chapters),
+            merge_auto_hide_sources=bool(self.merge_auto_hide_sources),
+            ffmpeg_path=str(self.ffmpeg_path or "").strip(),
+            window_width=win_w,
+            window_height=win_h,
             host=str(self.host or "127.0.0.1").strip() or "127.0.0.1",
             port=port,
         )

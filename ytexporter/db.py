@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 import threading
 from datetime import datetime, timedelta, timezone
@@ -29,6 +30,12 @@ ALL_STATUSES = (
     STATUS_UPLOADED,
     STATUS_ERROR,
 )
+
+MERGE_STATUS_QUEUED = "queued"
+MERGE_STATUS_RENDERING = "rendering"
+MERGE_STATUS_DONE = "done"
+MERGE_STATUS_FAILED = "failed"
+MERGE_STATUS_CANCELLED = "cancelled"
 
 
 def utc_now_iso() -> str:
@@ -108,6 +115,44 @@ class Database:
                         level TEXT NOT NULL,
                         message TEXT NOT NULL
                     );
+
+                    CREATE TABLE IF NOT EXISTS merge_jobs (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        output_video_id INTEGER,
+                        output_path TEXT NOT NULL,
+                        output_filename TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        mode TEXT NOT NULL,
+                        effective_mode TEXT,
+                        container TEXT NOT NULL DEFAULT 'mkv',
+                        quality TEXT NOT NULL DEFAULT 'balanced',
+                        status TEXT NOT NULL DEFAULT 'queued',
+                        total_duration_sec REAL NOT NULL DEFAULT 0,
+                        output_size INTEGER NOT NULL DEFAULT 0,
+                        add_chapters INTEGER NOT NULL DEFAULT 1,
+                        auto_hide_sources INTEGER NOT NULL DEFAULT 1,
+                        error TEXT,
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL,
+                        completed_at TEXT
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_merge_jobs_status ON merge_jobs(status);
+                    CREATE INDEX IF NOT EXISTS idx_merge_jobs_output_vid ON merge_jobs(output_video_id);
+
+                    CREATE TABLE IF NOT EXISTS merge_parts (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        job_id INTEGER NOT NULL,
+                        position INTEGER NOT NULL,
+                        source_video_id INTEGER,
+                        source_filename TEXT NOT NULL,
+                        source_path TEXT NOT NULL,
+                        source_size INTEGER NOT NULL DEFAULT 0,
+                        duration_sec REAL NOT NULL DEFAULT 0,
+                        start_offset_sec REAL NOT NULL DEFAULT 0,
+                        chapter_title TEXT NOT NULL DEFAULT '',
+                        FOREIGN KEY (job_id) REFERENCES merge_jobs(id) ON DELETE CASCADE
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_merge_parts_job ON merge_parts(job_id, position);
                     """
                 )
                 # Lightweight schema migration for existing DBs.
@@ -123,6 +168,19 @@ class Database:
                     conn.execute(
                         "ALTER TABLE videos ADD COLUMN tags TEXT NOT NULL DEFAULT ''"
                     )
+                if "hidden" not in cols:
+                    conn.execute(
+                        "ALTER TABLE videos ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0"
+                    )
+                if "duration_sec" not in cols:
+                    conn.execute("ALTER TABLE videos ADD COLUMN duration_sec REAL")
+                if "media_info_json" not in cols:
+                    conn.execute("ALTER TABLE videos ADD COLUMN media_info_json TEXT")
+                if "merge_job_id" not in cols:
+                    conn.execute("ALTER TABLE videos ADD COLUMN merge_job_id INTEGER")
+                conn.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_videos_hidden ON videos(hidden)"
+                )
                 conn.commit()
             finally:
                 conn.close()
@@ -505,6 +563,412 @@ class Database:
             finally:
                 conn.close()
 
+    def set_video_hidden(self, video_id: int, hidden: bool) -> bool:
+        now = utc_now_iso()
+        with self._lock:
+            conn = _connect(self.db_path)
+            try:
+                cur = conn.execute(
+                    "UPDATE videos SET hidden = ?, updated_at = ? WHERE id = ?",
+                    (1 if hidden else 0, now, video_id),
+                )
+                conn.commit()
+                return cur.rowcount > 0
+            finally:
+                conn.close()
+
+    def set_videos_hidden(self, video_ids: list[int], hidden: bool) -> int:
+        if not video_ids:
+            return 0
+        now = utc_now_iso()
+        val = 1 if hidden else 0
+        with self._lock:
+            conn = _connect(self.db_path)
+            try:
+                placeholders = ",".join("?" for _ in video_ids)
+                cur = conn.execute(
+                    f"UPDATE videos SET hidden = ?, updated_at = ? WHERE id IN ({placeholders})",
+                    [val, now, *video_ids],
+                )
+                conn.commit()
+                return cur.rowcount
+            finally:
+                conn.close()
+
+    def hide_completed_videos(self) -> int:
+        """Hide all uploaded or locally deleted videos while preserving stats."""
+        now = utc_now_iso()
+        with self._lock:
+            conn = _connect(self.db_path)
+            try:
+                cur = conn.execute(
+                    """
+                    UPDATE videos
+                    SET hidden = 1, updated_at = ?
+                    WHERE hidden = 0 AND (status = ? OR local_deleted = 1)
+                    """,
+                    (now, STATUS_UPLOADED),
+                )
+                conn.commit()
+                return cur.rowcount
+            finally:
+                conn.close()
+
+    def update_media_info(
+        self,
+        video_id: int,
+        duration_sec: float | None,
+        media_info: dict[str, Any],
+    ) -> None:
+        now = utc_now_iso()
+        payload = json.dumps(media_info, ensure_ascii=False)
+        with self._lock:
+            conn = _connect(self.db_path)
+            try:
+                conn.execute(
+                    """
+                    UPDATE videos
+                    SET duration_sec = ?, media_info_json = ?, updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (duration_sec, payload, now, video_id),
+                )
+                conn.commit()
+            finally:
+                conn.close()
+
+    def create_merge_job(
+        self,
+        output_path: str,
+        output_filename: str,
+        title: str,
+        mode: str,
+        container: str,
+        quality: str,
+        parts: list[dict[str, Any]],
+        total_duration_sec: float,
+        add_chapters: bool = True,
+        auto_hide_sources: bool = True,
+    ) -> dict[str, Any]:
+        now = utc_now_iso()
+        with self._lock:
+            conn = _connect(self.db_path)
+            try:
+                cur = conn.execute(
+                    """
+                    INSERT INTO merge_jobs (
+                        output_path, output_filename, title, mode, container, quality,
+                        status, total_duration_sec, add_chapters, auto_hide_sources,
+                        created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        output_path,
+                        output_filename,
+                        title,
+                        mode,
+                        container,
+                        quality,
+                        MERGE_STATUS_QUEUED,
+                        float(total_duration_sec or 0.0),
+                        1 if add_chapters else 0,
+                        1 if auto_hide_sources else 0,
+                        now,
+                        now,
+                    ),
+                )
+                job_id = int(cur.lastrowid)
+                for idx, p in enumerate(parts, start=1):
+                    conn.execute(
+                        """
+                        INSERT INTO merge_parts (
+                            job_id, position, source_video_id, source_filename,
+                            source_path, source_size, duration_sec,
+                            start_offset_sec, chapter_title
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            job_id,
+                            idx,
+                            p.get("source_video_id"),
+                            str(p["source_filename"]),
+                            str(p["source_path"]),
+                            int(p.get("source_size") or 0),
+                            float(p.get("duration_sec") or 0.0),
+                            float(p.get("start_offset_sec") or 0.0),
+                            str(p.get("chapter_title") or ""),
+                        ),
+                    )
+                conn.commit()
+                return self._get_merge_job_locked(conn, job_id)
+            finally:
+                conn.close()
+
+    def _get_merge_job_locked(
+        self, conn: sqlite3.Connection, job_id: int
+    ) -> dict[str, Any] | None:
+        row = conn.execute(
+            "SELECT * FROM merge_jobs WHERE id = ?", (job_id,)
+        ).fetchone()
+        if not row:
+            return None
+        job = dict(row)
+        part_rows = conn.execute(
+            "SELECT * FROM merge_parts WHERE job_id = ? ORDER BY position ASC",
+            (job_id,),
+        ).fetchall()
+        job["parts"] = [dict(pr) for pr in part_rows]
+        return job
+
+    def get_merge_job(self, job_id: int) -> dict[str, Any] | None:
+        with self._lock:
+            conn = _connect(self.db_path)
+            try:
+                return self._get_merge_job_locked(conn, job_id)
+            finally:
+                conn.close()
+
+    def list_merge_jobs(self, limit: int = 30) -> list[dict[str, Any]]:
+        with self._lock:
+            conn = _connect(self.db_path)
+            try:
+                rows = conn.execute(
+                    "SELECT * FROM merge_jobs ORDER BY id DESC LIMIT ?", (limit,)
+                ).fetchall()
+                jobs = [dict(r) for r in rows]
+                if not jobs:
+                    return []
+                job_ids = [j["id"] for j in jobs]
+                placeholders = ",".join("?" for _ in job_ids)
+                part_rows = conn.execute(
+                    f"SELECT * FROM merge_parts WHERE job_id IN ({placeholders}) ORDER BY job_id ASC, position ASC",
+                    job_ids,
+                ).fetchall()
+                by_job: dict[int, list[dict[str, Any]]] = {jid: [] for jid in job_ids}
+                for pr in part_rows:
+                    by_job[int(pr["job_id"])].append(dict(pr))
+                for j in jobs:
+                    j["parts"] = by_job.get(int(j["id"]), [])
+                return jobs
+            finally:
+                conn.close()
+
+    def update_merge_job_status(
+        self,
+        job_id: int,
+        status: str,
+        *,
+        effective_mode: str | None = None,
+        output_video_id: int | None = None,
+        output_size: int | None = None,
+        total_duration_sec: float | None = None,
+        error: str | None = None,
+        completed: bool = False,
+    ) -> None:
+        now = utc_now_iso()
+        fields = ["status = ?", "updated_at = ?"]
+        params: list[Any] = [status, now]
+        if effective_mode is not None:
+            fields.append("effective_mode = ?")
+            params.append(effective_mode)
+        if output_video_id is not None:
+            fields.append("output_video_id = ?")
+            params.append(output_video_id)
+        if output_size is not None:
+            fields.append("output_size = ?")
+            params.append(int(output_size))
+        if total_duration_sec is not None:
+            fields.append("total_duration_sec = ?")
+            params.append(float(total_duration_sec))
+        if error is not None or status in (MERGE_STATUS_RENDERING, MERGE_STATUS_DONE):
+            fields.append("error = ?")
+            params.append(error)
+        if completed:
+            fields.append("completed_at = ?")
+            params.append(now)
+        params.append(job_id)
+        with self._lock:
+            conn = _connect(self.db_path)
+            try:
+                conn.execute(
+                    f"UPDATE merge_jobs SET {', '.join(fields)} WHERE id = ?",
+                    params,
+                )
+                conn.commit()
+            finally:
+                conn.close()
+
+    def register_merged_video(
+        self,
+        job_id: int,
+        path: str,
+        filename: str,
+        title: str,
+        size: int,
+        mtime: float,
+        duration_sec: float | None = None,
+        description: str = "",
+        media_info: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Insert or update the final merged output video and link it to its merge job."""
+        now = utc_now_iso()
+        media_json = json.dumps(media_info, ensure_ascii=False) if media_info else None
+        with self._lock:
+            conn = _connect(self.db_path)
+            try:
+                existing = conn.execute(
+                    "SELECT id FROM videos WHERE path = ?", (path,)
+                ).fetchone()
+                if existing is None:
+                    cur = conn.execute(
+                        """
+                        INSERT INTO videos (
+                            path, filename, title, description, size, mtime, status,
+                            hidden, duration_sec, media_info_json, merge_job_id,
+                            created_at, updated_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            path,
+                            filename,
+                            title,
+                            description,
+                            size,
+                            mtime,
+                            STATUS_NEW,
+                            duration_sec,
+                            media_json,
+                            job_id,
+                            now,
+                            now,
+                        ),
+                    )
+                    vid_id = int(cur.lastrowid)
+                else:
+                    vid_id = int(existing["id"])
+                    conn.execute(
+                        """
+                        UPDATE videos
+                        SET filename = ?, title = ?, description = ?, size = ?, mtime = ?,
+                            status = ?, bytes_uploaded = 0, upload_uri = NULL,
+                            upload_uri_created_at = NULL, youtube_id = NULL,
+                            error = NULL, local_deleted = 0, hidden = 0,
+                            duration_sec = ?, media_info_json = ?, merge_job_id = ?,
+                            updated_at = ?
+                        WHERE id = ?
+                        """,
+                        (
+                            filename,
+                            title,
+                            description,
+                            size,
+                            mtime,
+                            STATUS_NEW,
+                            duration_sec,
+                            media_json,
+                            job_id,
+                            now,
+                            vid_id,
+                        ),
+                    )
+                conn.execute(
+                    """
+                    UPDATE merge_jobs
+                    SET output_video_id = ?, output_size = ?, updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (vid_id, size, now, job_id),
+                )
+                conn.commit()
+                row = conn.execute(
+                    "SELECT * FROM videos WHERE id = ?", (vid_id,)
+                ).fetchone()
+                return dict(row)
+            finally:
+                conn.close()
+
+    def get_merge_info_for_videos(
+        self, merge_job_ids: list[int]
+    ) -> dict[int, dict[str, Any]]:
+        """Batch fetch merge jobs and parts keyed by merge_job_id."""
+        unique_ids = sorted({int(jid) for jid in merge_job_ids if jid})
+        if not unique_ids:
+            return {}
+        with self._lock:
+            conn = _connect(self.db_path)
+            try:
+                placeholders = ",".join("?" for _ in unique_ids)
+                job_rows = conn.execute(
+                    f"SELECT * FROM merge_jobs WHERE id IN ({placeholders})",
+                    unique_ids,
+                ).fetchall()
+                part_rows = conn.execute(
+                    f"SELECT * FROM merge_parts WHERE job_id IN ({placeholders}) ORDER BY job_id ASC, position ASC",
+                    unique_ids,
+                ).fetchall()
+                source_ids = sorted(
+                    {
+                        int(pr["source_video_id"])
+                        for pr in part_rows
+                        if pr["source_video_id"] is not None
+                    }
+                )
+                source_map: dict[int, dict[str, Any]] = {}
+                if source_ids:
+                    s_ph = ",".join("?" for _ in source_ids)
+                    for sr in conn.execute(
+                        f"SELECT id, status, local_deleted, hidden, youtube_id FROM videos WHERE id IN ({s_ph})",
+                        source_ids,
+                    ).fetchall():
+                        source_map[int(sr["id"])] = dict(sr)
+
+                result: dict[int, dict[str, Any]] = {}
+                for jr in job_rows:
+                    jd = dict(jr)
+                    jd["parts"] = []
+                    result[int(jr["id"])] = jd
+                for pr in part_rows:
+                    pd = dict(pr)
+                    sid = pd.get("source_video_id")
+                    src = source_map.get(int(sid)) if sid is not None else None
+                    p_obj = Path(pd["source_path"])
+                    pd["exists_on_disk"] = p_obj.exists()
+                    pd["source_status"] = src["status"] if src else None
+                    pd["source_local_deleted"] = bool(src["local_deleted"]) if src else (not pd["exists_on_disk"])
+                    pd["source_hidden"] = bool(src["hidden"]) if src else False
+                    pd["source_youtube_id"] = src["youtube_id"] if src else None
+                    jid = int(pd["job_id"])
+                    if jid in result:
+                        result[jid]["parts"].append(pd)
+                return result
+            finally:
+                conn.close()
+
+    def reset_interrupted_merges(self) -> int:
+        """On startup, mark stale rendering/queued merge jobs as failed."""
+        now = utc_now_iso()
+        with self._lock:
+            conn = _connect(self.db_path)
+            try:
+                cur = conn.execute(
+                    """
+                    UPDATE merge_jobs
+                    SET status = ?, error = ?, updated_at = ?
+                    WHERE status IN (?, ?)
+                    """,
+                    (
+                        MERGE_STATUS_FAILED,
+                        "Прервано перезапуском приложения",
+                        now,
+                        MERGE_STATUS_RENDERING,
+                        MERGE_STATUS_QUEUED,
+                    ),
+                )
+                conn.commit()
+                return cur.rowcount
+            finally:
+                conn.close()
+
     def reset_interrupted_uploads(self) -> int:
         """On startup, move any stale 'uploading' rows to 'paused' so they can resume."""
         now = utc_now_iso()
@@ -602,10 +1066,14 @@ class Database:
                     "SELECT COALESCE(SUM(size), 0) AS total FROM videos WHERE status = ?",
                     (STATUS_UPLOADED,),
                 ).fetchone()["total"]
+                hidden_count = conn.execute(
+                    "SELECT COUNT(*) AS cnt FROM videos WHERE hidden = 1"
+                ).fetchone()["cnt"]
                 return {
                     "counts": counts,
                     "freed_bytes": int(freed),
                     "uploaded_bytes": int(uploaded_bytes),
+                    "hidden_count": int(hidden_count),
                 }
             finally:
                 conn.close()

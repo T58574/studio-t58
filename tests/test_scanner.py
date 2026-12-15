@@ -32,6 +32,9 @@ def test_scan_folder_detects_recording_and_keeps_archive_history(tmp_path):
     ignored = videos_dir / "notes.txt"
     ignored.write_text("not a video", encoding="utf-8")
 
+    temp_merge = videos_dir / "session.merging.tmp.mkv"
+    temp_merge.write_bytes(b"2" * 512)
+
     rows = scan_folder(videos_dir, db, recursive=True)
     by_name = {r["filename"]: r for r in rows}
 

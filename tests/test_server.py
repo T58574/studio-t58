@@ -109,5 +109,107 @@ def test_full_scan_upload_and_safe_delete_flow(tmp_path):
             assert del_ok.status_code == 200
             assert not clip.exists()
             assert del_ok.json()["freed_bytes"] == len(b"video-bytes" * 200)
+
+            # 5. Hide completed videos without affecting stats
+            hide_res = client.post("/api/videos/hide-completed")
+            assert hide_res.status_code == 200
+            assert hide_res.json()["hidden_count"] == 1
+
+            v_after = client.get("/api/videos").json()["videos"][0]
+            assert v_after["hidden"] is True
+            st = client.get("/api/state").json()["stats"]
+            assert st["uploaded_bytes"] == len(b"video-bytes" * 200)
+            assert st["freed_bytes"] == len(b"video-bytes" * 200)
+            assert st["hidden_count"] == 1
+
+            # 6. Restore hidden video
+            unhide_res = client.post(f"/api/videos/{vid_id}/hide", json={"hidden": False})
+            assert unhide_res.status_code == 200
+            assert client.get("/api/videos").json()["videos"][0]["hidden"] is False
+    finally:
+        manager.shutdown()
+
+
+def test_delete_merge_sources_requires_uploaded_status(tmp_path):
+    paths = AppPaths.from_root(tmp_path / "app")
+    cfg = ConfigStore(paths.config_file)
+    db = Database(paths.db_file)
+    auth = FakeAuth(tmp_path)
+    manager = UploadManager(
+        db=db,
+        config_store=cfg,
+        auth=auth,
+        uploader_factory=lambda chunk_bytes: FakeUploader(),
+    )
+    app = create_app(paths=paths, db=db, config_store=cfg, auth=auth, manager=manager)
+
+    src1 = tmp_path / "part1.mp4"
+    src2 = tmp_path / "part2.mp4"
+    merged = tmp_path / "merged.mkv"
+    src1.write_bytes(b"a" * 300)
+    src2.write_bytes(b"b" * 400)
+    merged.write_bytes(b"c" * 700)
+
+    r1 = db.upsert_scanned_file(str(src1), src1.name, "part1", 300, 10.0)
+    r2 = db.upsert_scanned_file(str(src2), src2.name, "part2", 400, 20.0)
+    job = db.create_merge_job(
+        output_path=str(merged),
+        output_filename=merged.name,
+        title="Merged Full",
+        mode="auto",
+        container="mkv",
+        quality="balanced",
+        parts=[
+            {
+                "source_video_id": r1["id"],
+                "source_filename": src1.name,
+                "source_path": str(src1),
+                "source_size": 300,
+                "duration_sec": 30.0,
+                "start_offset_sec": 0.0,
+                "chapter_title": "Part 1",
+            },
+            {
+                "source_video_id": r2["id"],
+                "source_filename": src2.name,
+                "source_path": str(src2),
+                "source_size": 400,
+                "duration_sec": 45.0,
+                "start_offset_sec": 30.0,
+                "chapter_title": "Part 2",
+            },
+        ],
+        total_duration_sec=75.0,
+    )
+    m_row = db.register_merged_video(
+        job_id=job["id"],
+        path=str(merged),
+        filename=merged.name,
+        title="Merged Full",
+        size=700,
+        mtime=30.0,
+        duration_sec=75.0,
+    )
+
+    try:
+        with TestClient(app) as client:
+            # Must reject deleting sources before merged video is uploaded
+            early = client.post(f"/api/videos/{m_row['id']}/delete-sources")
+            assert early.status_code == 400
+            assert src1.exists() and src2.exists()
+
+            # Mark merged video uploaded -> now deleting sources succeeds
+            db.mark_uploaded(m_row["id"], "yt_merged", 700)
+            ok = client.post(f"/api/videos/{m_row['id']}/delete-sources")
+            assert ok.status_code == 200
+            assert ok.json()["deleted_count"] == 2
+            assert ok.json()["freed_bytes"] == 700
+            assert not src1.exists() and not src2.exists()
+
+            # Composition history still lists both parts!
+            vids = {v["id"]: v for v in client.get("/api/videos").json()["videos"]}
+            merged_v = vids[m_row["id"]]
+            assert len(merged_v["merge_info"]["parts"]) == 2
+            assert merged_v["merge_info"]["parts"][0]["exists_on_disk"] is False
     finally:
         manager.shutdown()

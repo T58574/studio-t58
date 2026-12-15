@@ -1,0 +1,232 @@
+"""Tests for FFmpeg/AMF video merger logic, compatibility analysis, chapters, and lineage."""
+
+from pathlib import Path
+
+from ytexporter.db import (
+    MERGE_STATUS_DONE,
+    STATUS_UPLOADED,
+    Database,
+)
+from ytexporter.merger import (
+    FFmpegCapabilities,
+    analyze_merge_compatibility,
+    build_ffmpeg_command,
+    build_ffmetadata_chapters,
+    build_youtube_chapters_text,
+    sanitize_filename,
+)
+
+
+def _sample_clip(
+    name: str = "part1.mp4",
+    *,
+    video_codec: str = "h264",
+    width: int = 2560,
+    height: int = 1440,
+    fps: float = 60.0,
+    pix_fmt: str = "yuv420p",
+    has_audio: bool = True,
+    audio_codec: str = "aac",
+    audio_sample_rate: int = 48000,
+    audio_channels: int = 2,
+    duration_sec: float = 1200.0,
+    size: int = 1_000_000_000,
+    start_offset_sec: float = 0.0,
+) -> dict:
+    return {
+        "source_filename": name,
+        "source_path": f"/videos/{name}",
+        "source_size": size,
+        "size": size,
+        "video_codec": video_codec,
+        "width": width,
+        "height": height,
+        "fps": fps,
+        "pix_fmt": pix_fmt,
+        "has_audio": has_audio,
+        "audio_codec": audio_codec,
+        "audio_sample_rate": audio_sample_rate,
+        "audio_channels": audio_channels,
+        "duration_sec": duration_sec,
+        "start_offset_sec": start_offset_sec,
+        "chapter_title": Path(name).stem,
+    }
+
+
+def test_compatibility_allows_lossless_copy_for_matching_clips():
+    caps = FFmpegCapabilities(available=True, encoders=["av1_amf", "hevc_amf"], has_av1_amf=True)
+    clips = [
+        _sample_clip("c1.mp4", duration_sec=600.0),
+        _sample_clip("c2.mp4", duration_sec=900.0, start_offset_sec=600.0),
+    ]
+    res = analyze_merge_compatibility(clips, container="mkv", caps=caps)
+    assert res["can_stream_copy"] is True
+    assert res["copy_blockers"] == []
+    assert res["recommended_mode"] == "copy"
+    assert res["total_duration_sec"] == 1500.0
+
+
+def test_compatibility_detects_mismatched_resolution_and_recommends_av1_amf():
+    caps = FFmpegCapabilities(available=True, encoders=["av1_amf", "hevc_amf"], has_av1_amf=True)
+    clips = [
+        _sample_clip("c1.mp4", width=1920, height=1080),
+        _sample_clip("c2.mp4", width=2560, height=1440),
+    ]
+    res = analyze_merge_compatibility(clips, container="mkv", caps=caps)
+    assert res["can_stream_copy"] is False
+    assert any("разрешения" in b.lower() for b in res["copy_blockers"])
+    assert res["recommended_mode"] == "av1_amf"
+    assert res["target_width"] == 2560
+    assert res["target_height"] == 1440
+
+
+def test_compatibility_warns_on_youtube_12h_limit():
+    clips = [
+        _sample_clip("long1.mp4", duration_sec=25000.0),
+        _sample_clip("long2.mp4", duration_sec=25000.0),
+    ]
+    res = analyze_merge_compatibility(clips, container="mkv")
+    assert any("12 часов" in w for w in res["warnings"])
+
+
+def test_youtube_chapters_and_ffmetadata_generation():
+    parts = [
+        _sample_clip("Intro_Clip.mp4", duration_sec=3665.0, start_offset_sec=0.0),
+        _sample_clip("Boss_Fight.mp4", duration_sec=1200.0, start_offset_sec=3665.0),
+    ]
+    yt_text = build_youtube_chapters_text(parts, total_duration_sec=4865.0)
+    assert yt_text.splitlines() == [
+        "0:00:00 Intro_Clip",
+        "1:01:05 Boss_Fight",
+    ]
+
+    ffmeta = build_ffmetadata_chapters(parts)
+    assert ";FFMETADATA1" in ffmeta
+    assert "START=0" in ffmeta
+    assert "START=3665000" in ffmeta
+    assert "title=Boss_Fight" in ffmeta
+
+
+def test_build_ffmpeg_command_copy_vs_av1_amf(tmp_path):
+    parts = [
+        _sample_clip("a.mp4", duration_sec=10.0),
+        _sample_clip("b.mp4", duration_sec=12.0, start_offset_sec=10.0),
+    ]
+    concat_f = tmp_path / "concat.txt"
+    chap_f = tmp_path / "chap.ffmeta"
+    out_mkv = tmp_path / "out.merging.tmp.mkv"
+
+    copy_cmd = build_ffmpeg_command(
+        ffmpeg_bin="ffmpeg",
+        parts=parts,
+        effective_mode="copy",
+        container="mkv",
+        quality="balanced",
+        target_width=2560,
+        target_height=1440,
+        target_fps=60,
+        output_temp_path=out_mkv,
+        concat_file=concat_f,
+        chapters_file=chap_f,
+    )
+    assert "-f" in copy_cmd and "concat" in copy_cmd
+    assert "-c" in copy_cmd and "copy" in copy_cmd
+    assert "-map_chapters" in copy_cmd
+
+    amf_cmd = build_ffmpeg_command(
+        ffmpeg_bin="ffmpeg",
+        parts=parts,
+        effective_mode="av1_amf",
+        container="mp4",
+        quality="high",
+        target_width=2560,
+        target_height=1440,
+        target_fps=60,
+        output_temp_path=tmp_path / "out.merging.tmp.mp4",
+        concat_file=None,
+        chapters_file=chap_f,
+    )
+    assert "av1_amf" in amf_cmd
+    assert "-rc" in amf_cmd and "qvbr" in amf_cmd
+    assert "-qvbr_quality_level" in amf_cmd and "20" in amf_cmd
+    assert "-movflags" in amf_cmd and "+faststart" in amf_cmd
+
+
+def test_sanitize_filename_enforces_selected_container():
+    assert sanitize_filename("My:Session*1.mp4", "mkv") == "My_Session_1.mkv"
+    assert sanitize_filename("Session_Full", "mp4") == "Session_Full.mp4"
+
+
+def test_db_merge_lineage_persists_even_after_source_deletion(tmp_path):
+    db = Database(tmp_path / "test.db")
+    p1 = tmp_path / "p1.mp4"
+    p2 = tmp_path / "p2.mp4"
+    p1.write_bytes(b"1" * 100)
+    p2.write_bytes(b"2" * 200)
+
+    r1 = db.upsert_scanned_file(str(p1), p1.name, "p1", 100, 10.0)
+    r2 = db.upsert_scanned_file(str(p2), p2.name, "p2", 200, 20.0)
+
+    out_path = tmp_path / "big.mkv"
+    out_path.write_bytes(b"3" * 300)
+
+    job = db.create_merge_job(
+        output_path=str(out_path),
+        output_filename="big.mkv",
+        title="Big Session",
+        mode="auto",
+        container="mkv",
+        quality="balanced",
+        parts=[
+            {
+                "source_video_id": r1["id"],
+                "source_filename": p1.name,
+                "source_path": str(p1),
+                "source_size": 100,
+                "duration_sec": 60.0,
+                "start_offset_sec": 0.0,
+                "chapter_title": "Part 1",
+            },
+            {
+                "source_video_id": r2["id"],
+                "source_filename": p2.name,
+                "source_path": str(p2),
+                "source_size": 200,
+                "duration_sec": 90.0,
+                "start_offset_sec": 60.0,
+                "chapter_title": "Part 2",
+            },
+        ],
+        total_duration_sec=150.0,
+    )
+    merged_row = db.register_merged_video(
+        job_id=job["id"],
+        path=str(out_path),
+        filename="big.mkv",
+        title="Big Session",
+        size=300,
+        mtime=30.0,
+        duration_sec=150.0,
+        description="00:00 Part 1\n01:00 Part 2",
+    )
+    db.update_merge_job_status(job["id"], MERGE_STATUS_DONE, effective_mode="copy", completed=True)
+
+    # Delete source files from disk and hide them
+    p1.unlink()
+    db.mark_local_deleted(r1["id"])
+    db.set_videos_hidden([r1["id"], r2["id"]], True)
+
+    info_map = db.get_merge_info_for_videos([merged_row["merge_job_id"]])
+    info = info_map[job["id"]]
+    assert len(info["parts"]) == 2
+    assert info["parts"][0]["source_filename"] == "p1.mp4"
+    assert info["parts"][0]["exists_on_disk"] is False
+    assert info["parts"][1]["exists_on_disk"] is True
+    assert info["parts"][1]["start_offset_sec"] == 60.0
+
+    # Stats must still count freed bytes even when hidden!
+    db.mark_uploaded(merged_row["id"], "yt_big", 300)
+    stats = db.get_stats()
+    assert stats["counts"][STATUS_UPLOADED] == 1
+    assert stats["freed_bytes"] == 100
+    assert stats["hidden_count"] == 2

@@ -17,6 +17,15 @@
           <span class="brand-mark" aria-hidden="true"></span>
           <span class="brand-name">YTExporter</span>
         </div>
+
+        <nav class="view-nav" role="tablist" aria-label="Workspace mode">
+          <button class="view-tab active" data-view="catalog" type="button" data-i18n="navCatalog">Catalog</button>
+          <button class="view-tab" data-view="merge" type="button">
+            <span data-i18n="navMerge">Merge</span>
+            <span id="mergeNavDot" class="nav-live-dot hidden" aria-hidden="true"></span>
+          </button>
+        </nav>
+
         <div id="authBadge" class="auth-pill">
           <span class="dot"></span>
           <span id="authLabel" data-i18n="authChecking">Checking account…</span>
@@ -68,35 +77,21 @@
       <button id="resumeQuotaBtn" class="btn btn-secondary btn-sm" type="button" data-i18n="tryNow">Try now</button>
     </div>
 
-    <section class="panel source-panel">
-      <div class="source-row">
-        <div class="input-wrap">
-          <input
-            id="folderInput"
-            class="input"
-            type="text"
-            data-i18n-placeholder="folderPlaceholder"
-            placeholder="Path to video folder, e.g. D:\Videos\Captures"
-            autocomplete="off"
-            spellcheck="false"
-          />
+    <!-- Global Active Merge Render Panel (visible across all tabs) -->
+    <section id="activeMergeSection" class="panel active-panel hidden">
+      <div class="panel-head">
+        <div class="panel-title-wrap">
+          <h2 data-i18n="activeMergeTitle">Active render</h2>
+          <span id="activeMergeModeBadge" class="count-pill tabular">COPY</span>
         </div>
-        <button id="pickFolderBtn" class="btn btn-secondary" type="button" data-i18n="chooseFolder">Choose folder</button>
-        <button id="scanBtn" class="btn btn-primary" type="button" data-i18n="scan">Scan</button>
-      </div>
-      <div class="source-meta">
-        <label class="checkbox-inline">
-          <input id="recursiveCheckbox" type="checkbox" checked />
-          <span data-i18n="includeSubfolders">Include subfolders</span>
-        </label>
-        <div class="source-stats tabular">
-          <span><span data-i18n="archivedTotal">Archived total:</span> <strong id="statUploadedBytes">0 GB</strong></span>
-          <span class="sep"></span>
-          <span><span data-i18n="freedOnDisk">Freed on disk:</span> <strong id="statFreedBytes">0 GB</strong></span>
+        <div class="panel-actions">
+          <button id="cancelMergeBtn" class="btn btn-danger btn-sm" type="button" data-i18n="cancelRender">Cancel render</button>
         </div>
       </div>
+      <div id="activeMergeCard" class="active-card"></div>
     </section>
 
+    <!-- Global Active Uploads Panel -->
     <section id="activeSection" class="panel active-panel hidden">
       <div class="panel-head">
         <div class="panel-title-wrap">
@@ -111,38 +106,202 @@
       <div id="activeList" class="active-list"></div>
     </section>
 
-    <section class="panel catalog-panel">
-      <div class="catalog-toolbar">
-        <div class="tabs" role="tablist">
-          <button class="tab active" data-filter="all" type="button"><span data-i18n="tabAll">All</span> <span class="tab-count tabular" data-count="all">0</span></button>
-          <button class="tab" data-filter="new" type="button"><span data-i18n="tabNew">New</span> <span class="tab-count tabular" data-count="new">0</span></button>
-          <button class="tab" data-filter="working" type="button"><span data-i18n="tabWorking">In progress</span> <span class="tab-count tabular" data-count="working">0</span></button>
-          <button class="tab" data-filter="uploaded" type="button"><span data-i18n="tabUploaded">Uploaded</span> <span class="tab-count tabular" data-count="uploaded">0</span></button>
-          <button class="tab" data-filter="error" type="button"><span data-i18n="tabErrors">Errors</span> <span class="tab-count tabular" data-count="error">0</span></button>
+    <!-- CATALOG VIEW -->
+    <div id="catalogView" class="view-container">
+      <section class="panel source-panel">
+        <div class="source-row">
+          <div class="input-wrap">
+            <input
+              id="folderInput"
+              class="input"
+              type="text"
+              data-i18n-placeholder="folderPlaceholder"
+              placeholder="Path to video folder, e.g. D:\Videos\Captures"
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </div>
+          <button id="pickFolderBtn" class="btn btn-secondary" type="button" data-i18n="chooseFolder">Choose folder</button>
+          <button id="scanBtn" class="btn btn-primary" type="button" data-i18n="scan">Scan</button>
         </div>
-        <div class="search-wrap">
-          <input id="searchInput" class="input input-sm" type="search" data-i18n-placeholder="searchPlaceholder" placeholder="Search by filename…" />
+        <div class="source-meta">
+          <label class="checkbox-inline">
+            <input id="recursiveCheckbox" type="checkbox" checked />
+            <span data-i18n="includeSubfolders">Include subfolders</span>
+          </label>
+          <div class="source-stats tabular">
+            <span><span data-i18n="archivedTotal">Archived total:</span> <strong id="statUploadedBytes">0 GB</strong></span>
+            <span class="sep"></span>
+            <span><span data-i18n="freedOnDisk">Freed on disk:</span> <strong id="statFreedBytes">0 GB</strong></span>
+          </div>
         </div>
+      </section>
+
+      <section class="panel catalog-panel">
+        <div class="catalog-toolbar">
+          <div class="tabs" role="tablist">
+            <button class="tab active" data-filter="all" type="button"><span data-i18n="tabActive">Active</span> <span class="tab-count tabular" data-count="all">0</span></button>
+            <button class="tab" data-filter="new" type="button"><span data-i18n="tabNew">New</span> <span class="tab-count tabular" data-count="new">0</span></button>
+            <button class="tab" data-filter="working" type="button"><span data-i18n="tabWorking">In progress</span> <span class="tab-count tabular" data-count="working">0</span></button>
+            <button class="tab" data-filter="uploaded" type="button"><span data-i18n="tabUploaded">Uploaded</span> <span class="tab-count tabular" data-count="uploaded">0</span></button>
+            <button class="tab" data-filter="error" type="button"><span data-i18n="tabErrors">Errors</span> <span class="tab-count tabular" data-count="error">0</span></button>
+            <button class="tab" data-filter="hidden" type="button"><span data-i18n="tabHidden">Hidden</span> <span class="tab-count tabular" data-count="hidden">0</span></button>
+          </div>
+          <div class="catalog-right-controls">
+            <label class="checkbox-inline compact-toggle" data-i18n-title="hideCompletedHint" title="Keep uploaded and deleted videos out of the main list (still counted in stats)">
+              <input id="hideCompletedCheckbox" type="checkbox" checked />
+              <span data-i18n="hideCompletedLabel">Hide uploaded &amp; deleted</span>
+            </label>
+            <button id="hideCompletedBtn" class="btn btn-ghost btn-sm" type="button" data-i18n="hideCompletedAction">Archive done</button>
+            <div class="search-wrap">
+              <input id="searchInput" class="input input-sm" type="search" data-i18n-placeholder="searchPlaceholder" placeholder="Search by filename…" />
+            </div>
+          </div>
+        </div>
+
+        <div class="selection-bar">
+          <div class="selection-left">
+            <button id="selectNewBtn" class="btn btn-ghost btn-sm" type="button" data-i18n="selectAllNew">Select all new</button>
+            <button id="clearSelectionBtn" class="btn btn-ghost btn-sm hidden" type="button" data-i18n="clearSelection">Clear selection</button>
+            <span id="selectionSummary" class="selection-summary tabular" data-i18n="nothingSelected">Nothing selected</span>
+          </div>
+          <div class="selection-right">
+            <button id="sendToMergeBtn" class="btn btn-secondary hidden" type="button" data-i18n="sendToMerge">Merge selected</button>
+            <button id="enqueueSelectedBtn" class="btn btn-primary" type="button" disabled data-i18n="uploadSelected">Start upload</button>
+          </div>
+        </div>
+
+        <div id="videoList" class="video-list">
+          <div class="empty-state">
+            <p class="empty-title" data-i18n="emptyInitialTitle">Choose a folder and click Scan</p>
+            <p class="empty-sub" data-i18n="emptyInitialSub">YTExporter will check your local database and show what is already on YouTube and what is ready to upload.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- MERGE VIEW -->
+    <div id="mergeView" class="view-container hidden">
+      <section class="panel merge-status-bar">
+        <div class="merge-engine-info">
+          <span id="ffmpegDot" class="engine-dot"></span>
+          <div>
+            <strong id="ffmpegStatusTitle" data-i18n="ffmpegChecking">Checking FFmpeg…</strong>
+            <div id="ffmpegStatusSub" class="merge-engine-sub"></div>
+          </div>
+        </div>
+        <div class="merge-status-actions">
+          <button id="refreshFfmpegBtn" class="btn btn-ghost btn-sm" type="button" data-i18n="refreshFfmpeg">Re-check FFmpeg</button>
+        </div>
+      </section>
+
+      <div class="merge-grid">
+        <!-- Left: Source Clip Picker -->
+        <section class="panel merge-col">
+          <div class="merge-col-head">
+            <div class="panel-title-wrap">
+              <h2 data-i18n="mergeLibraryTitle">Available clips</h2>
+              <span id="mergeLibraryCount" class="count-pill tabular">0</span>
+            </div>
+            <button id="mergeAddFilesBtn" class="btn btn-secondary btn-sm" type="button" data-i18n="mergeAddFiles">+ Add files…</button>
+          </div>
+          <div class="merge-col-search">
+            <input id="mergeSearchInput" class="input input-sm" type="search" data-i18n-placeholder="searchPlaceholder" placeholder="Search by filename…" />
+          </div>
+          <div id="mergeSourceList" class="merge-source-list"></div>
+        </section>
+
+        <!-- Right: Timeline & Render Settings -->
+        <section class="panel merge-col">
+          <div class="merge-col-head">
+            <div class="panel-title-wrap">
+              <h2 data-i18n="mergeTimelineTitle">Merge order</h2>
+              <span id="mergeTimelineCount" class="count-pill tabular">0</span>
+            </div>
+            <div class="merge-timeline-tools">
+              <button id="mergeSortDateBtn" class="btn btn-ghost btn-xs" type="button" data-i18n="sortByDate">By date ↑</button>
+              <button id="mergeSortNameBtn" class="btn btn-ghost btn-xs" type="button" data-i18n="sortByName">By name</button>
+              <button id="mergeClearBtn" class="btn btn-ghost btn-xs" type="button" data-i18n="clearList">Clear</button>
+            </div>
+          </div>
+
+          <div id="mergeCompatBar" class="merge-compat-bar hidden"></div>
+          <div id="mergeWarnings" class="merge-warnings hidden"></div>
+
+          <div id="mergeTimelineList" class="merge-timeline-list">
+            <div class="empty-state compact-empty">
+              <p class="empty-title" data-i18n="mergeEmptyTitle">Pick clips on the left to build a big video</p>
+              <p class="empty-sub" data-i18n="mergeEmptySub">Drag rows to reorder. Identical clips stitch losslessly in seconds; mixed clips render via AMD AMF GPU.</p>
+            </div>
+          </div>
+        </section>
       </div>
 
-      <div class="selection-bar">
-        <div class="selection-left">
-          <button id="selectNewBtn" class="btn btn-ghost btn-sm" type="button" data-i18n="selectAllNew">Select all new</button>
-          <button id="clearSelectionBtn" class="btn btn-ghost btn-sm hidden" type="button" data-i18n="clearSelection">Clear selection</button>
-          <span id="selectionSummary" class="selection-summary tabular" data-i18n="nothingSelected">Nothing selected</span>
-        </div>
-        <div class="selection-right">
-          <button id="enqueueSelectedBtn" class="btn btn-primary" type="button" disabled data-i18n="uploadSelected">Start upload</button>
-        </div>
-      </div>
+      <!-- Output & Render Controls -->
+      <section class="panel merge-controls-panel">
+        <div class="merge-controls-grid">
+          <div class="field merge-field-wide">
+            <label for="mergeOutputDirInput" data-i18n="mergeOutputDirLabel">Output folder</label>
+            <div class="inline-picker">
+              <input id="mergeOutputDirInput" class="input" type="text" data-i18n-placeholder="mergeOutputDirPlaceholder" placeholder="Choose where to save merged video" spellcheck="false" />
+              <button id="pickMergeDirBtn" class="btn btn-secondary" type="button" data-i18n="chooseFolder">Choose folder</button>
+            </div>
+          </div>
 
-      <div id="videoList" class="video-list">
-        <div class="empty-state">
-          <p class="empty-title" data-i18n="emptyInitialTitle">Choose a folder and click Scan</p>
-          <p class="empty-sub" data-i18n="emptyInitialSub">YTExporter will check your local database and show what is already on YouTube and what is ready to upload.</p>
+          <div class="field">
+            <label for="mergeFilenameInput" data-i18n="mergeFilenameLabel">Output filename</label>
+            <input id="mergeFilenameInput" class="input" type="text" data-i18n-placeholder="mergeFilenamePlaceholder" placeholder="e.g. Session_2026-12-15_Full" />
+          </div>
+
+          <div class="field">
+            <label data-i18n="mergeContainerLabel">Container</label>
+            <div class="segmented container-switch" role="group" aria-label="Output container">
+              <button class="seg-btn seg-wide active" data-container="mkv" type="button">MKV</button>
+              <button class="seg-btn seg-wide" data-container="mp4" type="button">MP4</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="mergeModeSelect" data-i18n="mergeModeLabel">Render engine</label>
+            <select id="mergeModeSelect" class="input">
+              <option value="auto" data-i18n="modeAuto">Auto (Lossless copy if compatible)</option>
+              <option value="copy" data-i18n="modeCopy">Lossless Copy (no re-encode)</option>
+              <option value="av1_amf" data-i18n="modeAv1Amf">GPU · AMD AV1 (RX 7800 XT)</option>
+              <option value="hevc_amf" data-i18n="modeHevcAmf">GPU · AMD HEVC (H.265)</option>
+              <option value="h264_amf" data-i18n="modeH264Amf">GPU · AMD H.264</option>
+              <option value="libx264" data-i18n="modeCpu">CPU · H.264 (libx264)</option>
+            </select>
+          </div>
+
+          <div class="field" id="mergeQualityField">
+            <label for="mergeQualitySelect" data-i18n="mergeQualityLabel">GPU Quality (QVBR)</label>
+            <select id="mergeQualitySelect" class="input">
+              <option value="high" data-i18n="qualHigh">High (archival detail)</option>
+              <option value="balanced" selected data-i18n="qualBalanced">Balanced (recommended)</option>
+              <option value="compact" data-i18n="qualCompact">Compact (faster upload)</option>
+            </select>
+          </div>
         </div>
-      </div>
-    </section>
+
+        <div class="merge-controls-foot">
+          <div class="merge-options-row">
+            <label class="checkbox-inline">
+              <input id="mergeChaptersCheckbox" type="checkbox" checked />
+              <span data-i18n="mergeChaptersLabel">Add timestamps (chapters) to file &amp; YouTube description</span>
+            </label>
+            <label class="checkbox-inline">
+              <input id="mergeAutoHideCheckbox" type="checkbox" checked />
+              <span data-i18n="mergeAutoHideLabel">Hide source clips from catalog after merge</span>
+            </label>
+          </div>
+
+          <div class="merge-submit-wrap">
+            <span id="mergeSummaryMetrics" class="selection-summary tabular"></span>
+            <button id="startMergeBtn" class="btn btn-primary" type="button" disabled data-i18n="startMergeBtn">Render merged video</button>
+          </div>
+        </div>
+      </section>
+    </div>
 
     <details class="panel log-panel">
       <summary class="log-summary">
@@ -216,6 +375,11 @@
           <label for="defaultTagsInput" data-i18n="defaultTagsLabel">Default tags</label>
           <input id="defaultTagsInput" class="input" type="text" data-i18n-placeholder="tagsPlaceholder" placeholder="archive, gameplay, uncut (comma-separated)" />
         </div>
+        <div class="field">
+          <label for="ffmpegPathInput" data-i18n="ffmpegPathLabel">FFmpeg path (optional)</label>
+          <input id="ffmpegPathInput" class="input" type="text" data-i18n-placeholder="ffmpegPathPlaceholder" placeholder="Auto-detect from PATH or winget" spellcheck="false" />
+          <p id="settingsFfmpegHint" class="field-hint"></p>
+        </div>
       </div>
       <div class="modal-foot">
         <button id="logoutBtn" class="btn btn-ghost btn-sm hidden" type="button" data-i18n="signOut">Sign out</button>
@@ -242,7 +406,7 @@
         </div>
         <div class="field">
           <label for="metaDescInput" data-i18n="videoDescLabel">Description</label>
-          <textarea id="metaDescInput" class="input textarea" rows="4" data-i18n-placeholder="videoDescPlaceholder" placeholder="Leave empty to use default description"></textarea>
+          <textarea id="metaDescInput" class="input textarea" rows="6" data-i18n-placeholder="videoDescPlaceholder" placeholder="Leave empty to use default description"></textarea>
         </div>
         <div class="field">
           <label for="metaTagsInput" data-i18n="videoTagsLabel">Tags</label>
@@ -276,8 +440,8 @@
           <div id="deleteSize" class="delete-size tabular"></div>
         </div>
         <div class="delete-preview-row">
-          <a id="deletePreviewLink" class="btn btn-secondary btn-sm" href="#" target="_blank" rel="noopener" data-i18n="openOnYouTube">Open on YouTube</a>
-          <a id="deleteStudioLink" class="btn btn-ghost btn-sm" href="#" target="_blank" rel="noopener" data-i18n="checkInStudio">Check in Studio</a>
+          <a id="deletePreviewLink" data-external-link class="btn btn-secondary btn-sm" href="#" target="_blank" rel="noopener" data-i18n="openOnYouTube">Open on YouTube</a>
+          <a id="deleteStudioLink" data-external-link class="btn btn-ghost btn-sm" href="#" target="_blank" rel="noopener" data-i18n="checkInStudio">Check in Studio</a>
         </div>
       </div>
       <div class="modal-foot">
@@ -285,6 +449,28 @@
         <div class="modal-foot-right">
           <button class="btn btn-secondary" data-close-modal="deleteModal" type="button" data-i18n="cancel">Cancel</button>
           <button id="confirmDeleteBtn" class="btn btn-danger" type="button" data-i18n="deleteFromPc">Delete from PC</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Merge Sources Confirmation Modal -->
+  <div id="deleteSourcesModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="deleteSourcesTitle">
+    <div class="modal-backdrop" data-close-modal="deleteSourcesModal"></div>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="deleteSourcesTitle" data-i18n="deleteSourcesTitle">Delete source clips from PC?</h3>
+        <button class="icon-close" data-close-modal="deleteSourcesModal" type="button" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="delete-lead" data-i18n="deleteSourcesLead">The merged video is already on YouTube. Removing source clips will free disk space while keeping the parts list in history.</p>
+        <div id="deleteSourcesList" class="delete-box"></div>
+      </div>
+      <div class="modal-foot">
+        <div></div>
+        <div class="modal-foot-right">
+          <button class="btn btn-secondary" data-close-modal="deleteSourcesModal" type="button" data-i18n="cancel">Cancel</button>
+          <button id="confirmDeleteSourcesBtn" class="btn btn-danger" type="button" data-i18n="deleteSourcesConfirm">Delete source clips</button>
         </div>
       </div>
     </div>
