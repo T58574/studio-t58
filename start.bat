@@ -15,5 +15,22 @@ if not exist ".venv\Scripts\python.exe" (
     .venv\Scripts\pip.exe install -r requirements.txt
 )
 
-.venv\Scripts\python.exe run.py
-pause
+REM Sync dependencies if pywebview is not yet installed (upgrade from older version)
+.venv\Scripts\python.exe -c "import webview" >nul 2>&1
+if errorlevel 1 (
+    echo [YTExporter] Installing desktop window dependencies...
+    .venv\Scripts\pip.exe install -r requirements.txt
+)
+
+if "%~1"=="--browser" (
+    .venv\Scripts\python.exe run.py --browser
+    pause
+    exit /b 0
+)
+
+if exist ".venv\Scripts\pythonw.exe" (
+    start "" ".venv\Scripts\pythonw.exe" run.py
+) else (
+    .venv\Scripts\python.exe run.py
+    pause
+)

@@ -6,17 +6,20 @@ Local web dashboard for archiving large videos (30 minutes to 5+ hours, tens of 
 
 ## Features
 
-- **Folder scan & local SQLite catalog**: pick any folder, instantly see which files are already archived on YouTube, which are new, and which are still being recorded.
+- **Native desktop window**: launches in its own standalone window (`pywebview` + Edge WebView2 on Windows) with close-protection during active uploads or renders, plus `--browser` fallback.
+- **Folder scan & clean SQLite catalog**: pick any folder, hide uploaded and deleted videos by default (while keeping archive/freed-space stats intact), or manually hide/restore any clip.
+- **Video Merger with AMD AMF GPU acceleration (FFmpeg 9.x)**: stitch any number of clips in the dedicated **Merge** tab using instant lossless stream-copy when streams match or AMD AMF hardware encoding (`av1_amf`, `hevc_amf`, `h264_amf`) for mixed clips/compression, with `MKV` / `MP4` container switching, embedded & YouTube chapters, and persistent part-composition tracking even after source clips are deleted.
 - **Full-speed multi-stream uploads**: direct `httpx` implementation of Google Resumable Upload with 1–4 concurrent streams, configurable 16 / 32 / 64 MB chunks, and no artificial speed caps.
 - **True resume across restarts**: upload session URIs and byte offsets are persisted in SQLite after every chunk, so pausing or rebooting your PC resumes right where it left off.
 - **Per-video metadata & defaults**: customize **title**, **description**, and **tags** per video or set default description and tags in Settings.
-- **Verify before deleting**: uploaded videos get one-click **Preview** (`youtu.be`) and **Studio** links plus a safe **Delete from PC** action with confirmation and freed-space tracking.
+- **Verify before deleting**: uploaded videos get one-click **Preview** (`youtu.be`) and **Studio** links plus safe **Delete from PC** and **Delete source clips** actions with confirmation and freed-space tracking.
 - **Pacific Time quota awareness**: tracks the default YouTube Data API v3 limit (10,000 units/day = 6 uploads/day, reset at midnight `America/Los_Angeles`) and auto-pauses the queue on `quotaExceeded` until reset.
 - **Bilingual UI (EN / RU)**: language picker on first launch and instant switching in the top bar.
 
 ## Requirements
 
 - Python 3.11+
+- [FFmpeg](https://www.ffmpeg.org/) (recommended: FFmpeg 9.x via `winget install Gyan.FFmpeg` on Windows) for the **Merge** feature.
 - Your own Google Cloud OAuth Desktop client (`client_secrets.json`) — each user must create their own so they get their own daily YouTube API quota.
 
 ## One-time Google Cloud Setup
