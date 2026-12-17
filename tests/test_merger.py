@@ -2,12 +2,12 @@
 
 from pathlib import Path
 
-from ytexporter.db import (
+from studio_t58.db import (
     MERGE_STATUS_DONE,
     STATUS_UPLOADED,
     Database,
 )
-from ytexporter.merger import (
+from studio_t58.merger import (
     FFmpegCapabilities,
     analyze_merge_compatibility,
     build_ffmpeg_command,

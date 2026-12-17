@@ -9,21 +9,21 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from ytexporter.auth import AuthError, YouTubeAuth
-from ytexporter.config import ConfigStore
-from ytexporter.db import (
+from studio_t58.auth import AuthError, YouTubeAuth
+from studio_t58.config import ConfigStore
+from studio_t58.db import (
     STATUS_UPLOADED,
     Database,
     seconds_until_pt_midnight,
 )
-from ytexporter.uploader import (
+from studio_t58.uploader import (
     QuotaExceededError,
     ResumableUploader,
     UploadLimitExceededError,
     UploadPaused,
 )
 
-logger = logging.getLogger("ytexporter.manager")
+logger = logging.getLogger("studio_t58.manager")
 
 
 def _parse_tags(raw: str) -> list[str]:

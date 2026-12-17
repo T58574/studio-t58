@@ -5,11 +5,11 @@ import time
 
 from fastapi.testclient import TestClient
 
-from ytexporter.auth import YouTubeAuth
-from ytexporter.config import AppPaths, ConfigStore
-from ytexporter.db import Database
-from ytexporter.manager import UploadManager
-from ytexporter.server import create_app
+from studio_t58.auth import YouTubeAuth
+from studio_t58.config import AppPaths, ConfigStore
+from studio_t58.db import Database
+from studio_t58.manager import UploadManager
+from studio_t58.server import create_app
 
 
 class FakeAuth(YouTubeAuth):

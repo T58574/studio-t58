@@ -25,6 +25,8 @@ class AppPaths:
     client_secrets: Path
     token_file: Path
     log_file: Path
+    cache_dir: Path
+    covers_dir: Path
 
     @classmethod
     def from_root(cls, root: Path) -> "AppPaths":
@@ -32,10 +34,12 @@ class AppPaths:
         return cls(
             root=root,
             config_file=root / "config.json",
-            db_file=root / "ytexporter.db",
+            db_file=root / "studio_t58.db",
             client_secrets=root / "client_secrets.json",
             token_file=root / "token.json",
-            log_file=root / "ytexporter.log",
+            log_file=root / "studio_t58.log",
+            cache_dir=root / "studio_cache",
+            covers_dir=root / "covers",
         )
 
 
@@ -57,8 +61,10 @@ class AppConfig:
     merge_chapters: bool = True
     merge_auto_hide_sources: bool = True
     ffmpeg_path: str = ""
-    window_width: int = 1280
-    window_height: int = 860
+    kinopoisk_api_key: str = ""
+    covers_output_dir: str = ""
+    window_width: int = 1360
+    window_height: int = 880
     host: str = "127.0.0.1"
     port: int = 8765
 
@@ -100,6 +106,8 @@ class AppConfig:
             merge_chapters=bool(self.merge_chapters),
             merge_auto_hide_sources=bool(self.merge_auto_hide_sources),
             ffmpeg_path=str(self.ffmpeg_path or "").strip(),
+            kinopoisk_api_key=str(self.kinopoisk_api_key or "").strip(),
+            covers_output_dir=str(self.covers_output_dir or "").strip(),
             window_width=win_w,
             window_height=win_h,
             host=str(self.host or "127.0.0.1").strip() or "127.0.0.1",

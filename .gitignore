@@ -8,6 +8,8 @@ config.json
 *.db-wal
 *.db-shm
 *.log
+studio_cache/
+covers/
 
 # Python
 __pycache__/

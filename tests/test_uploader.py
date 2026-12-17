@@ -6,7 +6,7 @@ import threading
 import httpx
 import pytest
 
-from ytexporter.uploader import (
+from studio_t58.uploader import (
     QuotaExceededError,
     ResumableUploader,
     UploadLimitExceededError,

@@ -1,47 +1,26 @@
-# YTExporter
+# STUDIO-T58
 
-Local web dashboard for archiving large videos (30 minutes to 5+ hours, tens of gigabytes) to YouTube using the official Resumable Upload protocol.
+Personal film studio, YouTube/RuTube cover generator, screening journal, AMD AMF GPU video merger, and resumable YouTube archive uploader in a single local desktop app.
 
-![YTExporter Dashboard](docs/screenshot.png)
+![STUDIO-T58 Dashboard](docs/screenshot.png)
 
 ## Features
 
-- **Native desktop window**: launches in its own standalone window (`pywebview` + Edge WebView2 on Windows) with close-protection during active uploads or renders, plus `--browser` fallback.
-- **Folder scan & clean SQLite catalog**: pick any folder, hide uploaded and deleted videos by default (while keeping archive/freed-space stats intact), or manually hide/restore any clip.
-- **Video Merger with AMD AMF GPU acceleration (FFmpeg 9.x)**: stitch any number of clips in the dedicated **Merge** tab using instant lossless stream-copy when streams match or AMD AMF hardware encoding (`av1_amf`, `hevc_amf`, `h264_amf`) for mixed clips/compression, with `MKV` / `MP4` container switching, embedded & YouTube chapters, and persistent part-composition tracking even after source clips are deleted.
-- **Full-speed multi-stream uploads**: direct `httpx` implementation of Google Resumable Upload with 1–4 concurrent streams, configurable 16 / 32 / 64 MB chunks, and no artificial speed caps.
-- **True resume across restarts**: upload session URIs and byte offsets are persisted in SQLite after every chunk, so pausing or rebooting your PC resumes right where it left off.
-- **Per-video metadata & defaults**: customize **title**, **description**, and **tags** per video or set default description and tags in Settings.
-- **Verify before deleting**: uploaded videos get one-click **Preview** (`youtu.be`) and **Studio** links plus safe **Delete from PC** and **Delete source clips** actions with confirmation and freed-space tracking.
-- **Pacific Time quota awareness**: tracks the default YouTube Data API v3 limit (10,000 units/day = 6 uploads/day, reset at midnight `America/Los_Angeles`) and auto-pauses the queue on `quotaExceeded` until reset.
-- **Bilingual UI (EN / RU)**: language picker on first launch and instant switching in the top bar.
+- **Film Studio & Cover Lab**: search any movie via Kinopoisk Unofficial API (with no-key fallback), automatically pull high-res posters, horizontal stills, director, genres, cast, runtime, ratings, and synopsis, and generate ready-to-publish 16:9 covers (`1280×720` / `1920×1080`) purely in code via HTML5 Canvas.
+- **4 Cover Presets & Live Customization**: switch between **Cinema**, **Editorial**, **Collector**, and **Bold YT** layouts, place the poster left/right/full-bleed, auto-extract accent colors from the poster, pick from film frames or upload custom artwork, toggle personal & KP/IMDb scores, and export YouTube/RuTube-ready JPEG (< 2 MB) or PNG files.
+- **Film Info Sheet & One-Click Export**: formatted metadata block ready to paste into YouTube / RuTube descriptions or apply directly to any video in the Catalog.
+- **Screening Journal**: local SQLite movie log with watched/planned/watching/dropped statuses, personal 0–10 ratings, notes, statistics, and instant reload into the Cover Lab.
+- **Native Desktop Window**: launches in its own standalone window (`pywebview` + Edge WebView2 on Windows) with close-protection during active uploads or renders, plus `--browser` fallback.
+- **Video Merger with AMD AMF GPU Acceleration (FFmpeg 9.x)**: stitch any number of clips losslessly or via AMD AMF (`av1_amf`, `hevc_amf`, `h264_amf`) with MKV/MP4 switching, embedded & YouTube chapters, and part lineage tracking.
+- **Full-Speed Multi-Stream YouTube Uploads**: direct `httpx` implementation of Google Resumable Upload with 1–4 concurrent streams, configurable 16 / 32 / 64 MB chunks, true resume across restarts, and Pacific Time quota tracking.
+- **Bilingual UI (EN / RU)**: instant language switching in the top bar.
 
 ## Requirements
 
 - Python 3.11+
 - [FFmpeg](https://www.ffmpeg.org/) (recommended: FFmpeg 9.x via `winget install Gyan.FFmpeg` on Windows) for the **Merge** feature.
-- Your own Google Cloud OAuth Desktop client (`client_secrets.json`) — each user must create their own so they get their own daily YouTube API quota.
-
-## One-time Google Cloud Setup
-
-Every user runs YTExporter with their own Google Cloud project (never share your `client_secrets.json`):
-
-1. Open [Google Cloud Console](https://console.cloud.google.com/) and create a new project (e.g., `YTExporter`).
-2. Enable **YouTube Data API v3**:
-   - Go to **APIs & Services → Library**, search for **YouTube Data API v3**, and click **Enable**.
-3. Configure the **OAuth consent screen**:
-   - Go to **APIs & Services → OAuth consent screen** (or **Google Auth Platform → Branding / Audience**).
-   - Choose **External**, enter an app name and your email.
-   - Under **Data Access / Scopes**, add:
-     - `https://www.googleapis.com/auth/youtube.upload`
-     - `https://www.googleapis.com/auth/youtube.readonly`
-   - **Important**: set the publishing status to **In production** (*Publish app*). You do **not** need Google verification for personal archiving (on first sign-in, click *Advanced → Go to YTExporter (unsafe)*). Staying in *Testing* mode causes Google to expire refresh tokens every 7 days.
-4. Create an OAuth Desktop client:
-   - Go to **APIs & Services → Credentials → Create Credentials → OAuth client ID**.
-   - Application type: **Desktop app**.
-   - Download the JSON file, rename it to `client_secrets.json`, and place it in the project root next to `run.py` (see `client_secrets_template.json` for reference).
-5. Verify your YouTube channel for long videos:
-   - To upload videos longer than 15 minutes (up to **12 hours or 256 GB**), verify your YouTube account by phone at [youtube.com/verify](https://www.youtube.com/verify).
+- Optional: a free [Kinopoisk Unofficial API](https://kinopoiskapiunofficial.tech/) key (`X-API-KEY`), entered once in **Settings**, for automatic Russian/English film search, cast, director, ratings, posters, and stills.
+- Optional: your own Google Cloud OAuth Desktop client (`client_secrets.json`) for YouTube uploads.
 
 ## Quick Start
 
@@ -49,7 +28,7 @@ Every user runs YTExporter with their own Google Cloud project (never share your
 
 Double-click **`start.bat`**:
 - On the first run, it automatically creates `.venv` and installs dependencies.
-- Starts the local dashboard at `http://127.0.0.1:8765` and opens your browser.
+- Starts the local server and opens the **STUDIO-T58** desktop window (`start.bat --browser` opens in your default browser).
 
 ### Linux / macOS / Terminal
 
@@ -59,16 +38,21 @@ python3 -m venv .venv
 .venv/bin/python run.py
 ```
 
-Run without opening a browser automatically:
+Run in browser mode without auto-opening a tab:
 
 ```bash
 .venv/bin/python run.py --no-browser
 ```
 
-## Notes on YouTube API Limits
+## One-time Google Cloud Setup (for YouTube Uploads)
 
-- **Daily quota**: default YouTube Data API v3 projects receive **10,000 units/day**. Each `videos.insert` upload costs **1,600 units**, which allows **6 uploads per day** per Google Cloud project. Quota resets at midnight Pacific Time.
-- **Video visibility**: videos uploaded via an unverified API project are automatically locked as **Private** by YouTube, which is ideal for a personal archive.
+Every user runs STUDIO-T58 with their own Google Cloud project (never share `client_secrets.json`):
+
+1. Open [Google Cloud Console](https://console.cloud.google.com/) and create a project (e.g., `STUDIO-T58`).
+2. Enable **YouTube Data API v3**.
+3. Configure **OAuth consent screen** (`External`), add scopes `youtube.upload` and `youtube.readonly`, and publish to **In production**.
+4. Create an OAuth **Desktop app** client, download the JSON, rename it to `client_secrets.json`, and place it in the project root next to `run.py` (see `client_secrets_template.json`).
+5. Verify your channel at [youtube.com/verify](https://www.youtube.com/verify) for videos longer than 15 minutes.
 
 ## Tests
 

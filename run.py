@@ -1,4 +1,4 @@
-"""Entry point for YTExporter desktop app (pywebview + Edge WebView2) and web mode."""
+"""Entry point for STUDIO-T58 desktop app (pywebview + Edge WebView2) and web mode."""
 
 from __future__ import annotations
 
@@ -12,11 +12,11 @@ from pathlib import Path
 
 import uvicorn
 
-from ytexporter.config import AppPaths, ConfigStore
-from ytexporter.scanner import VIDEO_EXTENSIONS
-from ytexporter.server import create_app
+from studio_t58.config import AppPaths, ConfigStore
+from studio_t58.scanner import VIDEO_EXTENSIONS
+from studio_t58.server import create_app
 
-logger = logging.getLogger("ytexporter.run")
+logger = logging.getLogger("studio_t58.run")
 
 
 def _setup_logging(log_file: Path) -> None:
@@ -70,7 +70,7 @@ def _run_browser_mode(paths: AppPaths, config_store: ConfigStore) -> int:
     app = create_app(paths=paths, config_store=config_store, desktop_mode=False)
 
     if sys.stdout is not None:
-        print(f"\n  YTExporter running at: {url}")
+        print(f"\n  STUDIO-T58 running at: {url}")
         print("  Close this window or press Ctrl+C to stop.\n")
 
     if "--no-browser" not in sys.argv:
@@ -153,11 +153,11 @@ def _run_desktop_mode(paths: AppPaths, config_store: ConfigStore) -> int:
         return 1
 
     window = webview.create_window(
-        title="YTExporter",
+        title="STUDIO-T58",
         url=url,
         width=cfg.window_width,
         height=cfg.window_height,
-        min_size=(900, 620),
+        min_size=(960, 640),
         background_color="#09090b",
         text_select=True,
     )
@@ -168,11 +168,11 @@ def _run_desktop_mode(paths: AppPaths, config_store: ConfigStore) -> int:
         rendering = app.state.merger.is_rendering()
         if uploading or rendering:
             is_ru = config_store.get().language == "ru"
-            title = "YTExporter"
+            title = "STUDIO-T58"
             msg = (
                 "Сейчас идёт загрузка или склейка видео. Всё равно закрыть приложение?"
                 if is_ru
-                else "An upload or video render is still running. Close YTExporter anyway?"
+                else "An upload or video render is still running. Close STUDIO-T58 anyway?"
             )
             try:
                 confirmed = window.create_confirmation_dialog(title, msg)

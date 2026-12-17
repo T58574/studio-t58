@@ -3,6 +3,7 @@
     en: {
       navCatalog: "Catalog",
       navMerge: "Merge",
+      navStudio: "Film Studio",
       authChecking: "Checking account…",
       authConnected: "YouTube connected",
       authSignedOut: "Not signed in",
@@ -57,7 +58,7 @@
       uploadSelected: "Start upload",
       uploadSelectedCount: (n) => `Start upload (${n})`,
       emptyInitialTitle: "Choose a folder and click Scan",
-      emptyInitialSub: "YTExporter will check your local database and show what is already on YouTube and what is ready to upload.",
+      emptyInitialSub: "STUDIO-T58 will check your local database and show what is already on YouTube and what is ready to upload.",
       emptyFilterTitle: "No files match this filter",
       emptyFilterSub: "Try switching tabs, turning off the hide filter, or clearing the search box.",
       eventLog: "Event log",
@@ -80,6 +81,74 @@
       tagsHint: "Comma-separated tags (up to 500 characters total).",
       ffmpegPathLabel: "FFmpeg path (optional)",
       ffmpegPathPlaceholder: "Auto-detect from PATH or winget",
+      kpKeyLabel: "Kinopoisk Unofficial API key",
+      kpKeyPlaceholder: "Paste X-API-KEY from kinopoiskapiunofficial.tech",
+      kpKeyHint: "Used by Film Studio to fetch posters, stills, director, cast, ratings, and synopsis.",
+      coversDirLabel: "Default covers export folder",
+      coversDirPlaceholder: "Leave empty to use ./covers",
+      studioTabLab: "Cover Lab",
+      studioTabJournal: "Screening Journal",
+      studioSearchPlaceholder: "Search film on Kinopoisk, e.g. Iron Man…",
+      studioSearchBtn: "Find film",
+      studioNewManual: "Blank cover",
+      studioNoKeyHint: "Kinopoisk API key is not configured — using limited fallback search.",
+      studioConfigureKey: "Add API key",
+      presetCinema: "Cinema",
+      presetEditorial: "Editorial",
+      presetCard: "Collector",
+      presetYtBold: "Bold YT",
+      posterLeft: "Left",
+      posterRight: "Right",
+      posterNone: "Full",
+      studioLoadingFilm: "Loading film data & poster…",
+      studioOutDirPlaceholder: "Covers output folder",
+      studioSaveJournal: "Save to journal",
+      studioDownloadBrowser: "Download",
+      studioExportCover: "Export cover",
+      studioDossierTitle: "Film info sheet",
+      studioCopyTitle: "Copy title",
+      studioCopyDesc: "Copy for YT / RuTube",
+      studioDossierEmptyTitle: "Search any film above",
+      studioDossierEmptySub: "Director, genres, cast, ratings, and synopsis will load automatically together with the poster and frames.",
+      studioApplyLabel: "Apply description & tags to catalog video:",
+      studioApplyBtn: "Apply to video",
+      inspTextTitle: "Cover text",
+      inspFilmTitle: "Film title",
+      inspSubtitle: "Original",
+      inspTopBadge: "Top label",
+      inspHook: "Short description / hook",
+      inspRatingTitle: "Score & journal",
+      inspMyRating: "My score (0–10)",
+      inspStatus: "Status",
+      statusWatched: "Watched",
+      statusPlanned: "Planned",
+      statusWatching: "Watching",
+      statusDropped: "Dropped",
+      inspWatchedDate: "Watched date",
+      inspYear: "Year",
+      inspGenres: "Genres",
+      inspNotes: "Personal notes",
+      inspNotesPlaceholder: "Short impressions for your journal…",
+      toggleMyScore: "My score",
+      toggleKpImdb: "KP / IMDb",
+      toggleMeta: "Year & genre",
+      inspVisualTitle: "Visual & artwork",
+      inspAutoColor: "Auto",
+      inspBackdropDim: "Backdrop dim",
+      inspTitleScale: "Title scale",
+      inspBackdropFrames: "Backdrop frame",
+      inspUploadPoster: "Upload poster",
+      inspUploadBackdrop: "Upload backdrop",
+      jStatTotal: "In studio",
+      jStatWatched: "Watched",
+      jStatAvg: "Average score",
+      jStatHours: "Watch time",
+      jFilterAll: "All",
+      jSortRecent: "Recently updated",
+      jSortMyScore: "My score",
+      jSortKp: "Kinopoisk rating",
+      jSortYear: "Release year",
+      jSearchPlaceholder: "Filter films…",
       metaModalTitle: "Video metadata",
       videoTitleLabel: "Title",
       videoDescLabel: "Description",
@@ -197,6 +266,7 @@
     ru: {
       navCatalog: "Каталог",
       navMerge: "Склейка",
+      navStudio: "Киностудия",
       authChecking: "Проверка аккаунта…",
       authConnected: "YouTube подключён",
       authSignedOut: "Не авторизован",
@@ -274,6 +344,74 @@
       tagsHint: "Теги через запятую (до 500 символов суммарно).",
       ffmpegPathLabel: "Путь к FFmpeg (необязательно)",
       ffmpegPathPlaceholder: "Автопоиск из PATH или winget",
+      kpKeyLabel: "API-ключ Kinopoisk Unofficial",
+      kpKeyPlaceholder: "Вставь X-API-KEY с kinopoiskapiunofficial.tech",
+      kpKeyHint: "Нужен Киностудии для автопоиска постеров, кадров, режиссёра, актёров, рейтингов и описания.",
+      coversDirLabel: "Папка сохранения обложек по умолчанию",
+      coversDirPlaceholder: "По умолчанию используется ./covers",
+      studioTabLab: "Генератор обложек",
+      studioTabJournal: "Дневник просмотров",
+      studioSearchPlaceholder: "Найти фильм на Кинопоиске, например: Железный человек…",
+      studioSearchBtn: "Найти",
+      studioNewManual: "Чистый макет",
+      studioNoKeyHint: "Ключ Kinopoisk API не задан — работает базовый поиск без полного описания.",
+      studioConfigureKey: "Указать ключ",
+      presetCinema: "Кино",
+      presetEditorial: "Журнал",
+      presetCard: "Карточка",
+      presetYtBold: "Яркий YT",
+      posterLeft: "Слева",
+      posterRight: "Справа",
+      posterNone: "Во весь кадр",
+      studioLoadingFilm: "Загружаю данные фильма и постер…",
+      studioOutDirPlaceholder: "Папка для экспорта обложек",
+      studioSaveJournal: "В дневник",
+      studioDownloadBrowser: "Скачать",
+      studioExportCover: "Экспорт обложки",
+      studioDossierTitle: "Карточка фильма",
+      studioCopyTitle: "Копировать заголовок",
+      studioCopyDesc: "Копировать для YT / RuTube",
+      studioDossierEmptyTitle: "Найди любой фильм в поиске сверху",
+      studioDossierEmptySub: "Режиссёр, жанр, актёры, рейтинги, описание, постер и кадры подтянутся автоматически.",
+      studioApplyLabel: "Применить описание и теги к видео в Каталоге:",
+      studioApplyBtn: "Применить к видео",
+      inspTextTitle: "Текст на обложке",
+      inspFilmTitle: "Название фильма",
+      inspSubtitle: "Оригинал",
+      inspTopBadge: "Плашка сверху",
+      inspHook: "Краткое описание / слоган",
+      inspRatingTitle: "Оценка и дневник",
+      inspMyRating: "Моя оценка (0–10)",
+      inspStatus: "Статус",
+      statusWatched: "Просмотрено",
+      statusPlanned: "В планах",
+      statusWatching: "Смотрю",
+      statusDropped: "Дропнул",
+      inspWatchedDate: "Дата просмотра",
+      inspYear: "Год",
+      inspGenres: "Жанры",
+      inspNotes: "Заметки для дневника",
+      inspNotesPlaceholder: "Личные впечатления о фильме…",
+      toggleMyScore: "Моя оценка",
+      toggleKpImdb: "КП / IMDb",
+      toggleMeta: "Год и жанр",
+      inspVisualTitle: "Оформление и графика",
+      inspAutoColor: "Авто",
+      inspBackdropDim: "Затемнение фона",
+      inspTitleScale: "Размер названия",
+      inspBackdropFrames: "Кадр для фона",
+      inspUploadPoster: "Свой постер",
+      inspUploadBackdrop: "Свой фон",
+      jStatTotal: "Всего в студии",
+      jStatWatched: "Просмотрено",
+      jStatAvg: "Средняя оценка",
+      jStatHours: "Время просмотра",
+      jFilterAll: "Все",
+      jSortRecent: "Недавние",
+      jSortMyScore: "По моей оценке",
+      jSortKp: "По рейтингу КП",
+      jSortYear: "По году выхода",
+      jSearchPlaceholder: "Поиск по дневнику…",
       metaModalTitle: "Метаданные видео",
       videoTitleLabel: "Заголовок",
       videoDescLabel: "Описание",
@@ -391,7 +529,7 @@
   };
 
   const state = {
-    lang: localStorage.getItem("ytexporter_lang") || "en",
+    lang: localStorage.getItem("studio_t58_lang") || localStorage.getItem("ytexporter_lang") || "en",
     langPromptShown: false,
     desktopMode: false,
     view: "catalog",
@@ -442,6 +580,7 @@
     resumeAllBtn: document.getElementById("resumeAllBtn"),
     catalogView: document.getElementById("catalogView"),
     mergeView: document.getElementById("mergeView"),
+    studioView: document.getElementById("studioView"),
     folderInput: document.getElementById("folderInput"),
     recursiveCheckbox: document.getElementById("recursiveCheckbox"),
     pickFolderBtn: document.getElementById("pickFolderBtn"),
@@ -496,6 +635,8 @@
     defaultDescInput: document.getElementById("defaultDescInput"),
     defaultTagsInput: document.getElementById("defaultTagsInput"),
     ffmpegPathInput: document.getElementById("ffmpegPathInput"),
+    kinopoiskKeyInput: document.getElementById("kinopoiskKeyInput"),
+    coversDirInput: document.getElementById("coversDirInput"),
     settingsFfmpegHint: document.getElementById("settingsFfmpegHint"),
     saveSettingsBtn: document.getElementById("saveSettingsBtn"),
     logoutBtn: document.getElementById("logoutBtn"),
@@ -548,14 +689,24 @@
     });
   }
 
+  const bridgeListeners = {
+    lang: [],
+    view: [],
+    videos: [],
+    config: [],
+  };
+
   async function setLanguage(lang, persist = true) {
     if (lang !== "en" && lang !== "ru") return;
     state.lang = lang;
-    localStorage.setItem("ytexporter_lang", lang);
+    localStorage.setItem("studio_t58_lang", lang);
     applyStaticTranslations();
     if (state.snapshot) applySnapshot(state.snapshot);
     renderVideoList();
     renderMergeWorkspace();
+    bridgeListeners.lang.forEach((fn) => {
+      try { fn(lang); } catch (_) {}
+    });
     els.langModal.classList.add("hidden");
     if (persist) {
       try {
@@ -568,15 +719,26 @@
   }
 
   function setView(view) {
-    state.view = view === "merge" ? "merge" : "catalog";
+    const allowed = ["catalog", "merge", "studio"];
+    state.view = allowed.includes(view) ? view : "catalog";
     document.querySelectorAll(".view-tab").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.view === state.view);
     });
     els.catalogView.classList.toggle("hidden", state.view !== "catalog");
     els.mergeView.classList.toggle("hidden", state.view !== "merge");
+    if (els.studioView) {
+      els.studioView.classList.toggle("hidden", state.view !== "studio");
+    }
+    if (state.snapshot?.auth) {
+      const showSecretsWarn = !state.snapshot.auth.has_secrets && state.view !== "studio";
+      els.secretsBanner.classList.toggle("hidden", !showSecretsWarn);
+    }
     if (state.view === "merge") {
       renderMergeWorkspace();
     }
+    bridgeListeners.view.forEach((fn) => {
+      try { fn(state.view); } catch (_) {}
+    });
   }
 
   function formatBytes(bytes) {
@@ -684,17 +846,23 @@
     if (cfg.language && (cfg.language === "en" || cfg.language === "ru")) {
       if (state.lang !== cfg.language) {
         state.lang = cfg.language;
-        localStorage.setItem("ytexporter_lang", cfg.language);
+        localStorage.setItem("studio_t58_lang", cfg.language);
         applyStaticTranslations();
+        bridgeListeners.lang.forEach((fn) => {
+          try { fn(cfg.language); } catch (_) {}
+        });
       }
-    } else if (!state.langPromptShown && !localStorage.getItem("ytexporter_lang")) {
+    } else if (!state.langPromptShown && !localStorage.getItem("studio_t58_lang") && !localStorage.getItem("ytexporter_lang")) {
       state.langPromptShown = true;
       els.langModal.classList.remove("hidden");
     }
+    bridgeListeners.config.forEach((fn) => {
+      try { fn(cfg); } catch (_) {}
+    });
 
     // Auth
     const auth = snap.auth || {};
-    els.secretsBanner.classList.toggle("hidden", Boolean(auth.has_secrets));
+    els.secretsBanner.classList.toggle("hidden", Boolean(auth.has_secrets) || state.view === "studio");
     if (auth.authenticated) {
       els.authBadge.classList.add("ok");
       els.authLabel.textContent = auth.channel?.title || t("authConnected");
@@ -1184,6 +1352,9 @@
       if (state.view === "merge") {
         renderMergeSourceList();
       }
+      bridgeListeners.videos.forEach((fn) => {
+        try { fn(state.videos); } catch (_) {}
+      });
     } catch (err) {
       toast(err.message, true);
     }
@@ -1668,16 +1839,20 @@
     }
   });
 
-  els.settingsBtn.addEventListener("click", () => {
+  function openSettingsModal() {
     const cfg = state.snapshot?.config || {};
     els.privacySelect.value = cfg.privacy_status || "private";
     els.chunkSelect.value = String(cfg.chunk_size_mb || 32);
     els.defaultDescInput.value = cfg.default_description || "";
     els.defaultTagsInput.value = cfg.default_tags || "";
     els.ffmpegPathInput.value = cfg.ffmpeg_path || "";
+    if (els.kinopoiskKeyInput) els.kinopoiskKeyInput.value = cfg.kinopoisk_api_key || "";
+    if (els.coversDirInput) els.coversDirInput.value = cfg.covers_output_dir || "";
     renderFfmpegStatus(state.snapshot?.merge?.ffmpeg || {});
     els.settingsModal.classList.remove("hidden");
-  });
+  }
+
+  els.settingsBtn.addEventListener("click", openSettingsModal);
 
   els.saveSettingsBtn.addEventListener("click", async () => {
     try {
@@ -1689,6 +1864,8 @@
           default_description: els.defaultDescInput.value,
           default_tags: els.defaultTagsInput.value,
           ffmpeg_path: els.ffmpegPathInput.value.trim(),
+          kinopoisk_api_key: els.kinopoiskKeyInput ? els.kinopoiskKeyInput.value.trim() : undefined,
+          covers_output_dir: els.coversDirInput ? els.coversDirInput.value.trim() : undefined,
         }),
       });
       closeModal("settingsModal");
@@ -2172,6 +2349,24 @@
       toast(t("toastServerError", err.message), true);
     }
   }
+
+  window.STUDIO_T58 = {
+    api,
+    toast,
+    t,
+    escapeHtml,
+    formatBytes,
+    getLang: () => state.lang,
+    getVideos: () => state.videos,
+    getConfig: () => state.snapshot?.config || {},
+    refreshVideos,
+    openSettings: openSettingsModal,
+    setView,
+    onLangChange: (fn) => bridgeListeners.lang.push(fn),
+    onViewChange: (fn) => bridgeListeners.view.push(fn),
+    onVideosChange: (fn) => bridgeListeners.videos.push(fn),
+    onConfigChange: (fn) => bridgeListeners.config.push(fn),
+  };
 
   init();
 })();

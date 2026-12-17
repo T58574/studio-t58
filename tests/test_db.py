@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta, timezone
 
-from ytexporter.db import (
+from studio_t58.db import (
     STATUS_NEW,
     STATUS_PAUSED,
     STATUS_QUEUED,

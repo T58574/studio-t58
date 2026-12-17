@@ -16,13 +16,13 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ytexporter.config import (
+from studio_t58.config import (
     VALID_MERGE_CONTAINERS,
     VALID_MERGE_MODES,
     VALID_MERGE_QUALITIES,
     ConfigStore,
 )
-from ytexporter.db import (
+from studio_t58.db import (
     MERGE_STATUS_CANCELLED,
     MERGE_STATUS_DONE,
     MERGE_STATUS_FAILED,
@@ -31,9 +31,9 @@ from ytexporter.db import (
     STATUS_UPLOADED,
     Database,
 )
-from ytexporter.scanner import TEMP_MERGE_MARKER, sanitize_title
+from studio_t58.scanner import TEMP_MERGE_MARKER, sanitize_title
 
-logger = logging.getLogger("ytexporter.merger")
+logger = logging.getLogger("studio_t58.merger")
 
 YOUTUBE_MAX_DURATION_SEC = 12 * 3600
 YOUTUBE_MAX_SIZE_BYTES = 256 * 1024 * 1024 * 1024
@@ -996,7 +996,7 @@ class MergeManager:
         temp_output = final_path.with_name(
             f"{final_path.stem}{TEMP_MERGE_MARKER}{container}"
         )
-        tmp_dir = Path(tempfile.mkdtemp(prefix="ytexporter_merge_"))
+        tmp_dir = Path(tempfile.mkdtemp(prefix="studio_t58_merge_"))
         concat_file: Path | None = None
         chapters_file: Path | None = None
 

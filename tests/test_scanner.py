@@ -3,8 +3,8 @@
 import os
 import time
 
-from ytexporter.db import Database
-from ytexporter.scanner import sanitize_title, scan_folder
+from studio_t58.db import Database
+from studio_t58.scanner import sanitize_title, scan_folder
 
 
 def test_sanitize_title_limits_and_strips_brackets():

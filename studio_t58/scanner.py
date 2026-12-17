@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from ytexporter.db import Database
+from studio_t58.db import Database
 
 VIDEO_EXTENSIONS = frozenset(
     {".mp4", ".mkv", ".mov", ".avi", ".webm", ".flv", ".wmv", ".ts", ".m4v"}
