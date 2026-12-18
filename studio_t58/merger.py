@@ -862,7 +862,7 @@ class MergeManager:
                         now = time.time()
                         if (now - last_notify) >= 0.45:
                             last_notify = now
-                            if updated_any and (now - last_rev_bump) >= 3.0:
+                            if updated_any and (now - last_rev_bump) >= 6.0:
                                 self._probe_state["revision"] += 1
                                 updated_any = False
                                 last_rev_bump = now

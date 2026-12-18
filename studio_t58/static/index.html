@@ -241,6 +241,19 @@
             </div>
           </div>
 
+          <div id="workloadBanner" class="workload-banner hidden" aria-live="polite">
+            <div class="workload-top">
+              <div class="workload-status">
+                <span class="workload-dot" aria-hidden="true"></span>
+                <span id="workloadText" class="workload-text tabular"></span>
+              </div>
+              <span id="workloadHint" class="workload-hint"></span>
+            </div>
+            <div id="workloadTrack" class="workload-track hidden">
+              <div id="workloadFill" class="workload-fill" style="width: 0%"></div>
+            </div>
+          </div>
+
           <div id="videoList" class="video-grid">
             <div class="empty-state">
               <p class="empty-title" data-i18n="emptyInitialTitle">Choose a folder and click Scan</p>

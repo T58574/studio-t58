@@ -289,6 +289,7 @@ def create_app(
             "stats": app_db.get_stats(),
             "live": app_manager.live_state(),
             "merge": app_merger.live_state(),
+            "thumbs": app_thumbs.live_state(),
             "events": app_db.recent_events(30),
         }
 
@@ -872,6 +873,7 @@ def create_app(
 
         unsub_upload = app_manager.subscribe(on_change)
         unsub_merge = app_merger.subscribe(on_change)
+        unsub_thumbs = app_thumbs.subscribe(on_change)
 
         async def stream() -> AsyncGenerator[str, None]:
             try:
@@ -894,6 +896,7 @@ def create_app(
             finally:
                 unsub_upload()
                 unsub_merge()
+                unsub_thumbs()
 
         return StreamingResponse(
             stream(),

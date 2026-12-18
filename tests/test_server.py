@@ -554,5 +554,6 @@ def test_videos_api_exposes_merged_into_for_completed_merge_sources(tmp_path):
 
             state_payload = client.get("/api/state").json()
             assert "last_result" in state_payload["merge"]
+            assert state_payload["thumbs"] == {"active": 0, "queued": 0}
     finally:
         manager.shutdown()

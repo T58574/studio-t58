@@ -7,6 +7,7 @@ import logging
 import os
 import subprocess
 import threading
+import time
 from pathlib import Path
 from typing import Callable
 
@@ -29,7 +30,7 @@ class ThumbnailCache:
         self,
         cache_dir: Path,
         get_ffmpeg_bin: Callable[[], str],
-        max_workers: int = 3,
+        max_workers: int = 2,
     ):
         self.thumbs_dir = Path(cache_dir) / "thumbs"
         self.thumbs_dir.mkdir(parents=True, exist_ok=True)
@@ -37,6 +38,38 @@ class ThumbnailCache:
         self._sem = threading.Semaphore(max(1, max_workers))
         self._locks_guard = threading.Lock()
         self._key_locks: dict[str, tuple[threading.Lock, int]] = {}
+        self._state_lock = threading.Lock()
+        self._active = 0
+        self._queued = 0
+        self._last_notify = 0.0
+        self._subscribers: set[Callable[[], None]] = set()
+
+    def subscribe(self, callback: Callable[[], None]) -> Callable[[], None]:
+        with self._state_lock:
+            self._subscribers.add(callback)
+
+        def unsubscribe() -> None:
+            with self._state_lock:
+                self._subscribers.discard(callback)
+
+        return unsubscribe
+
+    def live_state(self) -> dict[str, int]:
+        with self._state_lock:
+            return {"active": self._active, "queued": self._queued}
+
+    def _notify(self, *, force: bool = False) -> None:
+        now = time.monotonic()
+        with self._state_lock:
+            if not force and (now - self._last_notify) < 0.35:
+                return
+            self._last_notify = now
+            subs = list(self._subscribers)
+        for cb in subs:
+            try:
+                cb()
+            except Exception:
+                pass
 
     def _cache_path(self, video_path: Path, mtime: float, size: int) -> Path:
         digest = hashlib.sha256(
@@ -96,7 +129,20 @@ class ThumbnailCache:
                 if out_path.is_file() and out_path.stat().st_size > 0:
                     return out_path
 
-                with self._sem:
+                with self._state_lock:
+                    self._queued += 1
+                    became_busy = self._queued == 1 and self._active == 0
+                self._notify(force=became_busy)
+
+                sem_acquired = False
+                try:
+                    self._sem.acquire()
+                    sem_acquired = True
+                    with self._state_lock:
+                        self._queued = max(0, self._queued - 1)
+                        self._active += 1
+                    self._notify()
+
                     if out_path.is_file() and out_path.stat().st_size > 0:
                         return out_path
 
@@ -116,6 +162,8 @@ class ThumbnailCache:
                                 "-hide_banner",
                                 "-loglevel",
                                 "error",
+                                "-threads",
+                                "1",
                                 "-y",
                                 "-ss",
                                 f"{ss:.2f}",
@@ -146,6 +194,16 @@ class ThumbnailCache:
                                     tmp_path.unlink()
                                 except OSError:
                                     pass
+                finally:
+                    with self._state_lock:
+                        if sem_acquired:
+                            self._active = max(0, self._active - 1)
+                        else:
+                            self._queued = max(0, self._queued - 1)
+                        became_idle = self._active == 0 and self._queued == 0
+                    if sem_acquired:
+                        self._sem.release()
+                    self._notify(force=became_idle)
         finally:
             self._release_key_lock(out_path.name)
         return None

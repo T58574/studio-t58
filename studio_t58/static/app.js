@@ -327,6 +327,14 @@
       toastPruned: (n) => (n > 0 ? `Removed ${n} missing entries` : "No missing entries found"),
       toastThumbsCleared: (n) => `Preview cache cleared (${n} files)`,
       toastServerError: (msg) => `Failed to reach local server: ${msg}`,
+      workloadScanning: "Scanning folder…",
+      workloadProbing: (done, total) => `Analyzing videos: ${done} / ${total}`,
+      workloadThumbs: (n) => `Generating previews: ${n}`,
+      workloadBusyHint: "Catalog may lag until background processing finishes",
+      workloadReadyText: "Catalog ready",
+      workloadReadyHint: "All background tasks finished",
+      loadMoreMeta: (shown, total) => `Showing ${shown} of ${total}`,
+      loadMoreBtn: (n) => `Load ${n} more`,
       units: ["B", "KB", "MB", "GB", "TB"],
       speedUnit: "MB/s",
       durH: "h",
@@ -661,6 +669,14 @@
       toastPruned: (n) => (n > 0 ? `Удалено пустых записей: ${n}` : "Пустых записей не найдено"),
       toastThumbsCleared: (n) => `Кэш превью очищен (${n} файлов)`,
       toastServerError: (msg) => `Не удалось подключиться к серверу: ${msg}`,
+      workloadScanning: "Сканирование папки…",
+      workloadProbing: (done, total) => `Анализ видео: ${done} / ${total}`,
+      workloadThumbs: (n) => `Генерация превью: ${n}`,
+      workloadBusyHint: "Интерфейс может подтормаживать до завершения обработки",
+      workloadReadyText: "Каталог готов",
+      workloadReadyHint: "Фоновая обработка завершена, лагов не будет",
+      loadMoreMeta: (shown, total) => `Показано ${shown} из ${total}`,
+      loadMoreBtn: (n) => `Показать ещё (+${n})`,
       units: ["Б", "КБ", "МБ", "ГБ", "ТБ"],
       speedUnit: "МБ/с",
       durH: "ч",
@@ -691,6 +707,8 @@
 
   const MP4_COMPAT_VIDEO = new Set(["h264", "hevc", "av1", "mpeg4", "vp9"]);
   const MP4_COMPAT_AUDIO = new Set(["aac", "mp3", "ac3", "eac3", "alac", "opus", "flac"]);
+  const PAGE_SIZE_GRID = 24;
+  const PAGE_SIZE_TABLE = 48;
 
   const state = {
     lang: localStorage.getItem("studio_t58_lang") || "en",
@@ -702,6 +720,13 @@
     groupByCompat: localStorage.getItem("studio_t58_group_compat") === "1",
     groupFilterKey: null,
     collapsedGroups: new Set(["__already_merged__"]),
+    sectionLimits: new Map(),
+    renderSectionsCache: new Map(),
+    renderCompatCtxCache: null,
+    scrollObserver: null,
+    isScanning: false,
+    wasWorkloadBusy: false,
+    workloadReadyTimer: null,
     lastProbeRevision: 0,
     lastHandledMergeJobId: null,
     dismissedMergeJobId: null,
@@ -787,6 +812,11 @@
     activeGroupFilterChip: document.getElementById("activeGroupFilterChip"),
     probeProgressPill: document.getElementById("probeProgressPill"),
     groupByCompatBtn: document.getElementById("groupByCompatBtn"),
+    workloadBanner: document.getElementById("workloadBanner"),
+    workloadText: document.getElementById("workloadText"),
+    workloadHint: document.getElementById("workloadHint"),
+    workloadTrack: document.getElementById("workloadTrack"),
+    workloadFill: document.getElementById("workloadFill"),
 
     // Floating Selection Dock
     selectionDock: document.getElementById("selectionDock"),
@@ -987,6 +1017,7 @@
   function setLayout(layout) {
     state.layout = layout === "table" ? "table" : "grid";
     localStorage.setItem("studio_t58_layout", state.layout);
+    state.sectionLimits.clear();
     document.querySelectorAll("[data-layout]").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.layout === state.layout);
     });
@@ -997,6 +1028,7 @@
     const allowed = ["date_desc", "date_asc", "size_desc", "duration_desc", "name_asc"];
     state.sort = allowed.includes(sort) ? sort : "date_desc";
     localStorage.setItem("studio_t58_sort", state.sort);
+    state.sectionLimits.clear();
     if (els.sortSelect) els.sortSelect.value = state.sort;
     renderVideoList();
   }
@@ -1223,6 +1255,7 @@
     renderLastMergeBanner(snap.merge || {});
     renderFfmpegStatus(snap.merge?.ffmpeg || {});
     renderProbeProgress(snap.merge?.probe || null);
+    renderWorkloadBanner();
     renderEvents(snap.events || []);
 
     const currActive = live.active_count ?? 0;
@@ -1442,6 +1475,59 @@
       els.probeProgressPill.classList.remove("hidden");
     } else {
       els.probeProgressPill.classList.add("hidden");
+    }
+  }
+
+  function renderWorkloadBanner() {
+    if (!els.workloadBanner) return;
+    const probe = state.snapshot?.merge?.probe || null;
+    const thumbs = state.snapshot?.thumbs || null;
+    const probing = Boolean(probe && probe.running && probe.total > 0);
+    const thumbCount = Number(thumbs?.active || 0) + Number(thumbs?.queued || 0);
+    const busy = state.isScanning || probing || thumbCount > 0;
+
+    if (busy) {
+      if (state.workloadReadyTimer) {
+        clearTimeout(state.workloadReadyTimer);
+        state.workloadReadyTimer = null;
+      }
+      state.wasWorkloadBusy = true;
+      const parts = [];
+      if (state.isScanning) parts.push(t("workloadScanning"));
+      if (probing) parts.push(t("workloadProbing", probe.done || 0, probe.total));
+      if (thumbCount > 0) parts.push(t("workloadThumbs", thumbCount));
+
+      els.workloadBanner.classList.remove("hidden", "is-ready");
+      els.workloadText.textContent = parts.join(" · ");
+      els.workloadHint.textContent = t("workloadBusyHint");
+
+      if (probing && probe.total > 0) {
+        const pct = Math.min(100, Math.round(((probe.done || 0) / probe.total) * 100));
+        els.workloadTrack.classList.remove("hidden");
+        els.workloadFill.style.width = `${pct}%`;
+      } else {
+        els.workloadTrack.classList.add("hidden");
+      }
+      return;
+    }
+
+    if (state.wasWorkloadBusy) {
+      state.wasWorkloadBusy = false;
+      els.workloadBanner.classList.remove("hidden");
+      els.workloadBanner.classList.add("is-ready");
+      els.workloadText.textContent = t("workloadReadyText");
+      els.workloadHint.textContent = t("workloadReadyHint");
+      els.workloadTrack.classList.add("hidden");
+      if (state.workloadReadyTimer) clearTimeout(state.workloadReadyTimer);
+      state.workloadReadyTimer = setTimeout(() => {
+        state.workloadReadyTimer = null;
+        if (!state.wasWorkloadBusy && els.workloadBanner) {
+          els.workloadBanner.classList.add("hidden");
+          els.workloadBanner.classList.remove("is-ready");
+        }
+      }, 3200);
+    } else if (!state.workloadReadyTimer) {
+      els.workloadBanner.classList.add("hidden");
     }
   }
 
@@ -2504,15 +2590,97 @@
     return batch;
   }
 
+  function pageChunkSize() {
+    return state.layout === "table" ? PAGE_SIZE_TABLE : PAGE_SIZE_GRID;
+  }
+
+  function getSectionLimit(secId) {
+    return Math.max(pageChunkSize(), state.sectionLimits.get(secId) || pageChunkSize());
+  }
+
+  function renderLoadMoreSentinelHtml(secId, shown, total) {
+    if (shown >= total) return "";
+    const remaining = total - shown;
+    const nextBatch = Math.min(pageChunkSize(), remaining);
+    return `
+      <div class="load-more-sentinel" data-load-more-section="${escapeHtml(secId)}">
+        <span class="load-more-meta tabular">${escapeHtml(t("loadMoreMeta", shown, total))}</span>
+        <button class="btn btn-secondary btn-xs" type="button" data-load-more-btn="${escapeHtml(secId)}">${escapeHtml(t("loadMoreBtn", nextBatch))}</button>
+      </div>
+    `;
+  }
+
+  function ensureScrollObserver() {
+    if (state.scrollObserver || typeof IntersectionObserver === "undefined") return state.scrollObserver;
+    state.scrollObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const secId = entry.target.dataset.loadMoreSection;
+          if (secId) appendMoreInSection(secId);
+        }
+      },
+      { root: null, rootMargin: "700px 0px", threshold: 0 }
+    );
+    return state.scrollObserver;
+  }
+
+  function observeLoadMoreSentinels() {
+    const obs = ensureScrollObserver();
+    if (!obs) return;
+    obs.disconnect();
+    els.videoList.querySelectorAll(".load-more-sentinel").forEach((el) => obs.observe(el));
+  }
+
+  function appendMoreInSection(secId) {
+    const items = state.renderSectionsCache.get(secId);
+    if (!items || !items.length) return;
+    const currentLimit = getSectionLimit(secId);
+    if (currentLimit >= items.length) return;
+
+    const sentinel = els.videoList.querySelector(`.load-more-sentinel[data-load-more-section="${CSS.escape(secId)}"]`);
+    if (!sentinel) return;
+
+    const nextLimit = Math.min(items.length, currentLimit + pageChunkSize());
+    state.sectionLimits.set(secId, nextLimit);
+
+    const slice = items.slice(currentLimit, nextLimit);
+    const mergeKeys = new Set(state.mergeTimeline.map((x) => x.key));
+    const refMedia = getMergeReferenceMedia();
+    const compatCtx = state.renderCompatCtxCache;
+    const chunkHtml =
+      state.layout === "table"
+        ? slice.map((v) => renderTableRowHtml(v, mergeKeys, compatCtx, refMedia)).join("")
+        : slice.map((v) => renderGridCardHtml(v, mergeKeys, compatCtx, refMedia)).join("");
+
+    sentinel.insertAdjacentHTML("beforebegin", chunkHtml);
+
+    if (nextLimit >= items.length) {
+      state.scrollObserver?.unobserve(sentinel);
+      sentinel.remove();
+    } else {
+      const remaining = items.length - nextLimit;
+      const nextBatch = Math.min(pageChunkSize(), remaining);
+      const metaEl = sentinel.querySelector(".load-more-meta");
+      if (metaEl) metaEl.textContent = t("loadMoreMeta", nextLimit, items.length);
+      const btnEl = sentinel.querySelector("[data-load-more-btn]");
+      if (btnEl) btnEl.textContent = t("loadMoreBtn", nextBatch);
+    }
+  }
+
   function renderCompatGroupBodyHtml(sec, mergeKeys, compatCtx, refMedia) {
+    const limit = getSectionLimit(sec.id);
+    const visibleItems = sec.items.slice(0, limit);
+    const sentinelHtml = renderLoadMoreSentinelHtml(sec.id, visibleItems.length, sec.items.length);
     return `
       <div class="compat-group-body">
         <div class="${state.layout === "table" ? "video-table" : "video-grid"}">
           ${
             state.layout === "table"
-              ? sec.items.map((v) => renderTableRowHtml(v, mergeKeys, compatCtx, refMedia)).join("")
-              : sec.items.map((v) => renderGridCardHtml(v, mergeKeys, compatCtx, refMedia)).join("")
+              ? visibleItems.map((v) => renderTableRowHtml(v, mergeKeys, compatCtx, refMedia)).join("")
+              : visibleItems.map((v) => renderGridCardHtml(v, mergeKeys, compatCtx, refMedia)).join("")
           }
+          ${sentinelHtml}
         </div>
       </div>
     `;
@@ -2620,15 +2788,19 @@
       const sections = buildGroupedSections(list, compatCtx);
       const sec = sections.find((s) => s.id === secId);
       if (sec) {
+        state.renderCompatCtxCache = compatCtx;
+        state.renderSectionsCache.set(secId, sec.items);
         const mergeKeys = new Set(state.mergeTimeline.map((x) => x.key));
         const refMedia = getMergeReferenceMedia();
         sectionEl.querySelector(".compat-group-body")?.remove();
         sectionEl.insertAdjacentHTML("beforeend", renderCompatGroupBodyHtml(sec, mergeKeys, compatCtx, refMedia));
+        observeLoadMoreSentinels();
       }
     } else {
       state.collapsedGroups.add(secId);
       sectionEl.classList.add("is-collapsed");
       sectionEl.querySelector(".compat-group-body")?.remove();
+      observeLoadMoreSentinels();
     }
   }
 
@@ -2689,21 +2861,33 @@
 
     const mergeKeys = new Set(state.mergeTimeline.map((x) => x.key));
     const refMedia = getMergeReferenceMedia();
+    state.renderCompatCtxCache = compatCtx;
+    state.renderSectionsCache.clear();
 
     if (state.groupByCompat && !state.groupFilterKey) {
       const sections = buildGroupedSections(list, compatCtx);
+      for (const sec of sections) {
+        state.renderSectionsCache.set(sec.id, sec.items);
+      }
       els.videoList.className = "video-groups-wrap";
       els.videoList.innerHTML = sections
         .map((sec) => renderCompatGroupHtml(sec, mergeKeys, compatCtx, refMedia))
         .join("");
+      observeLoadMoreSentinels();
       return;
     }
 
+    state.renderSectionsCache.set("__flat__", list);
+    const flatLimit = getSectionLimit("__flat__");
+    const visibleList = list.slice(0, flatLimit);
+    const sentinelHtml = renderLoadMoreSentinelHtml("__flat__", visibleList.length, list.length);
     els.videoList.className = state.layout === "table" ? "video-table" : "video-grid";
     els.videoList.innerHTML =
-      state.layout === "table"
-        ? list.map((v) => renderTableRowHtml(v, mergeKeys, compatCtx, refMedia)).join("")
-        : list.map((v) => renderGridCardHtml(v, mergeKeys, compatCtx, refMedia)).join("");
+      (state.layout === "table"
+        ? visibleList.map((v) => renderTableRowHtml(v, mergeKeys, compatCtx, refMedia)).join("")
+        : visibleList.map((v) => renderGridCardHtml(v, mergeKeys, compatCtx, refMedia)).join("")) +
+      sentinelHtml;
+    observeLoadMoreSentinels();
   }
 
   function selectGroupSection(sectionId) {
@@ -2801,6 +2985,8 @@
     }
     els.scanBtn.disabled = true;
     els.scanBtn.textContent = t("scanning");
+    state.isScanning = true;
+    renderWorkloadBanner();
     try {
       const data = await api("/api/scan", {
         method: "POST",
@@ -2817,12 +3003,15 @@
       state.videos = data.videos || [];
       state.selected.clear();
       state.lastSelectedId = null;
+      state.sectionLimits.clear();
       renderVideoList();
       const newCount = state.videos.filter((v) => isVisibleInCatalog(v) && v.status === "new" && v.exists_on_disk).length;
       toast(t("toastScanned", state.videos.length, newCount));
     } catch (err) {
       toast(err.message, true);
     } finally {
+      state.isScanning = false;
+      renderWorkloadBanner();
       els.scanBtn.disabled = false;
       els.scanBtn.textContent = t("scan");
     }
@@ -3735,6 +3924,7 @@
       tab.classList.add("active");
       state.filter = tab.dataset.filter;
       state.lastSelectedId = null;
+      state.sectionLimits.clear();
       renderVideoList();
     });
   });
@@ -3744,6 +3934,7 @@
     if (state.searchDebounceTimer) clearTimeout(state.searchDebounceTimer);
     state.searchDebounceTimer = setTimeout(() => {
       state.searchDebounceTimer = null;
+      state.sectionLimits.clear();
       renderVideoList();
     }, 130);
   });
@@ -4016,11 +4207,18 @@
       return;
     }
 
+    const loadMoreBtn = e.target.closest("[data-load-more-btn]");
+    if (loadMoreBtn) {
+      appendMoreInSection(loadMoreBtn.dataset.loadMoreBtn);
+      return;
+    }
+
     const filterGroupBtn = e.target.closest("[data-filter-group]");
     if (filterGroupBtn) {
       const key = filterGroupBtn.dataset.filterGroup;
       state.groupFilterKey = state.groupFilterKey === key ? null : key;
       state.lastSelectedId = null;
+      state.sectionLimits.clear();
       renderVideoList();
       return;
     }
@@ -4029,6 +4227,7 @@
     if (clearGroupBtn) {
       state.groupFilterKey = null;
       state.lastSelectedId = null;
+      state.sectionLimits.clear();
       renderVideoList();
       return;
     }
