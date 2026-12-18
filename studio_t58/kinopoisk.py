@@ -1,4 +1,4 @@
-"""Kinopoisk Unofficial API client, no-key fallback search, and cached image fetcher."""
+"""Kinopoisk Unofficial API client, hashtag generator, fallback search, and cached image proxy."""
 
 from __future__ import annotations
 
@@ -7,6 +7,8 @@ import ipaddress
 import logging
 import re
 import socket
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -17,6 +19,7 @@ logger = logging.getLogger("studio_t58.kinopoisk")
 
 KP_BASE_URL = "https://kinopoiskapiunofficial.tech"
 MAX_IMAGE_BYTES = 15 * 1024 * 1024  # 15 MB
+MAX_CACHED_IMAGES = 200
 DEFAULT_TIMEOUT = 15.0
 
 ALLOWED_IMAGE_TYPES = {
@@ -26,6 +29,12 @@ ALLOWED_IMAGE_TYPES = {
     "image/webp": ".webp",
     "image/gif": ".gif",
 }
+CACHE_EXT_MIME = (
+    (".jpg", "image/jpeg"),
+    (".png", "image/png"),
+    (".webp", "image/webp"),
+    (".gif", "image/gif"),
+)
 
 
 class KinopoiskError(RuntimeError):
@@ -77,9 +86,7 @@ def parse_duration_minutes(value: Any) -> int | None:
     if ":" in text:
         parts = text.split(":")
         try:
-            hours = int(parts[0])
-            mins = int(parts[1])
-            total = hours * 60 + mins
+            total = int(parts[0]) * 60 + int(parts[1])
             return total if total > 0 else None
         except (ValueError, IndexError):
             return None
@@ -97,29 +104,106 @@ def parse_age_rating(value: Any) -> str:
     return f"{m.group(1)}+" if m else ""
 
 
-def format_duration_ru(minutes: int | None) -> str:
+def format_duration(minutes: int | None, lang: str = "ru") -> str:
     if not minutes or minutes <= 0:
         return ""
     h, m = divmod(int(minutes), 60)
+    if lang == "en":
+        if h and m:
+            return f"{h}h {m:02d}m"
+        return f"{h}h" if h else f"{m}m"
     if h and m:
         return f"{h} ч {m:02d} мин"
-    if h:
-        return f"{h} ч"
-    return f"{m} мин"
+    return f"{h} ч" if h else f"{m} мин"
 
 
-def format_duration_en(minutes: int | None) -> str:
-    if not minutes or minutes <= 0:
+def _to_hashtag_token(raw: str, camel: bool = True) -> str:
+    """Convert a phrase into a clean alphanumeric hashtag token without #."""
+    words = re.findall(r"[0-9A-Za-zА-Яа-яЁё]+", raw or "")
+    if not words:
         return ""
-    h, m = divmod(int(minutes), 60)
-    if h and m:
-        return f"{h}h {m:02d}m"
-    if h:
-        return f"{h}h"
-    return f"{m}m"
+    if camel and len(words) > 1:
+        token = "".join(w[:1].upper() + w[1:] for w in words)
+    else:
+        token = "".join(words)
+    return token[:42]
 
 
-def format_film_description(film: dict[str, Any], lang: str = "ru") -> str:
+def generate_film_hashtags(film: dict[str, Any], lang: str = "ru") -> list[str]:
+    """Generate clean, deduplicated YouTube / RuTube hashtags for a film."""
+    is_ru = lang != "en"
+    tags: list[str] = []
+    seen: set[str] = set()
+
+    def add(raw: str, *, camel: bool = True, lower: bool = False) -> None:
+        tok = _to_hashtag_token(raw, camel=camel)
+        if not tok or len(tok) < 2:
+            return
+        if lower:
+            tok = tok.lower()
+        key = tok.lower()
+        if key in seen:
+            return
+        seen.add(key)
+        tags.append(f"#{tok}")
+
+    title_ru = (film.get("title_ru") or "").strip()
+    title_orig = (film.get("title_orig") or "").strip()
+    year = film.get("year")
+    film_type = str(film.get("film_type") or "FILM").upper()
+    is_series = "SERIES" in film_type
+
+    if title_ru:
+        add(title_ru, camel=True)
+        # If title has a sequel number/colon, also add base franchise name
+        base_ru = re.split(r"[:\-—]|(?:\s+\d+$)", title_ru)[0].strip()
+        if base_ru and base_ru.lower() != title_ru.lower() and len(base_ru) >= 3:
+            add(base_ru, camel=True)
+    if title_orig and title_orig.lower() != title_ru.lower():
+        add(title_orig, camel=True)
+        base_orig = re.split(r"[:\-—]|(?:\s+\d+$)", title_orig)[0].strip()
+        if base_orig and base_orig.lower() != title_orig.lower() and len(base_orig) >= 3:
+            add(base_orig, camel=True)
+
+    if year:
+        add(f"{'сериал' if is_series else 'фильм'}{year}" if is_ru else f"{'series' if is_series else 'movie'}{year}", lower=True)
+        add(f"кино{year}" if is_ru else f"cinema{year}", lower=True)
+
+    for genre in (film.get("genres") or "").split(",")[:4]:
+        g = genre.strip()
+        if g:
+            add(g, camel=False, lower=True)
+
+    for director in (film.get("directors") or "").split(",")[:1]:
+        d = director.strip()
+        if d:
+            add(d, camel=True)
+
+    for actor in (film.get("actors") or "").split(",")[:3]:
+        a = actor.strip()
+        if a:
+            add(a, camel=True)
+
+    base_tags = (
+        ["сериалы", "обзорсериала", "кино", "чтопосмотреть"]
+        if (is_ru and is_series)
+        else ["кино", "фильмы", "кинообзор", "обзорфильма", "чтопосмотреть"]
+        if is_ru
+        else ["series", "tvshow", "review", "cinema"]
+        if is_series
+        else ["movies", "cinema", "moviereview", "film"]
+    )
+    for bt in base_tags:
+        add(bt, lower=True)
+
+    return tags[:15]
+
+
+def format_film_description(
+    film: dict[str, Any],
+    lang: str = "ru",
+    include_hashtags: bool = True,
+) -> str:
     """Format a clean, readable YouTube / RuTube video description block."""
     title_ru = (film.get("title_ru") or "").strip()
     title_orig = (film.get("title_orig") or "").strip()
@@ -134,7 +218,6 @@ def format_film_description(film: dict[str, Any], lang: str = "ru") -> str:
     rating_imdb = film.get("rating_imdb")
     user_rating = film.get("user_rating")
     description = (film.get("description") or film.get("short_description") or "").strip()
-    user_notes = (film.get("user_notes") or "").strip()
 
     is_ru = lang != "en"
     lines: list[str] = []
@@ -147,68 +230,66 @@ def format_film_description(film: dict[str, Any], lang: str = "ru") -> str:
     lines.append(header)
     lines.append("")
 
-    if is_ru:
-        if directors:
-            lines.append(f"Режиссёр: {directors}")
-        if genres:
-            lines.append(f"Жанр: {genres}")
-        if countries:
-            lines.append(f"Страна: {countries}")
-        if duration_min:
-            dur_str = format_duration_ru(duration_min)
-            if age_rating:
-                dur_str = f"{dur_str} ({age_rating})"
-            lines.append(f"Хронометраж: {dur_str}")
-        if actors:
-            lines.append(f"В ролях: {actors}")
-        rating_bits: list[str] = []
-        if rating_kp is not None:
-            rating_bits.append(f"Кинопоиск {rating_kp:.1f}")
-        if rating_imdb is not None:
-            rating_bits.append(f"IMDb {rating_imdb:.1f}")
-        if user_rating is not None:
-            rating_bits.append(f"Моя оценка {user_rating:g}/10")
-        if rating_bits:
-            lines.append(f"Рейтинг: {' | '.join(rating_bits)}")
-        if description:
+    labels = (
+        {
+            "director": "Режиссёр",
+            "genre": "Жанр",
+            "country": "Страна",
+            "runtime": "Хронометраж",
+            "cast": "В ролях",
+            "rating": "Рейтинг",
+            "kp": "Кинопоиск",
+            "my": "Моя оценка",
+            "about": "О фильме:",
+        }
+        if is_ru
+        else {
+            "director": "Director",
+            "genre": "Genre",
+            "country": "Country",
+            "runtime": "Runtime",
+            "cast": "Cast",
+            "rating": "Rating",
+            "kp": "KP",
+            "my": "My score",
+            "about": "Synopsis:",
+        }
+    )
+
+    if directors:
+        lines.append(f"{labels['director']}: {directors}")
+    if genres:
+        lines.append(f"{labels['genre']}: {genres}")
+    if countries:
+        lines.append(f"{labels['country']}: {countries}")
+    if duration_min:
+        dur_str = format_duration(duration_min, lang)
+        if age_rating:
+            dur_str = f"{dur_str} ({age_rating})"
+        lines.append(f"{labels['runtime']}: {dur_str}")
+    if actors:
+        lines.append(f"{labels['cast']}: {actors}")
+
+    rating_bits: list[str] = []
+    if rating_kp is not None:
+        rating_bits.append(f"{labels['kp']} {float(rating_kp):.1f}")
+    if rating_imdb is not None:
+        rating_bits.append(f"IMDb {float(rating_imdb):.1f}")
+    if user_rating is not None and str(user_rating).strip() != "":
+        rating_bits.append(f"{labels['my']} {float(user_rating):g}/10")
+    if rating_bits:
+        lines.append(f"{labels['rating']}: {' | '.join(rating_bits)}")
+
+    if description:
+        lines.append("")
+        lines.append(labels["about"])
+        lines.append(description)
+
+    if include_hashtags:
+        hashtags = generate_film_hashtags(film, lang)
+        if hashtags:
             lines.append("")
-            lines.append("О фильме:")
-            lines.append(description)
-        if user_notes:
-            lines.append("")
-            lines.append("Впечатления:")
-            lines.append(user_notes)
-    else:
-        if directors:
-            lines.append(f"Director: {directors}")
-        if genres:
-            lines.append(f"Genre: {genres}")
-        if countries:
-            lines.append(f"Country: {countries}")
-        if duration_min:
-            dur_str = format_duration_en(duration_min)
-            if age_rating:
-                dur_str = f"{dur_str} ({age_rating})"
-            lines.append(f"Runtime: {dur_str}")
-        if actors:
-            lines.append(f"Cast: {actors}")
-        rating_bits = []
-        if rating_kp is not None:
-            rating_bits.append(f"KP {rating_kp:.1f}")
-        if rating_imdb is not None:
-            rating_bits.append(f"IMDb {rating_imdb:.1f}")
-        if user_rating is not None:
-            rating_bits.append(f"My score {user_rating:g}/10")
-        if rating_bits:
-            lines.append(f"Rating: {' | '.join(rating_bits)}")
-        if description:
-            lines.append("")
-            lines.append("Synopsis:")
-            lines.append(description)
-        if user_notes:
-            lines.append("")
-            lines.append("Notes:")
-            lines.append(user_notes)
+            lines.append(" ".join(hashtags))
 
     return "\n".join(lines).strip()
 
@@ -225,12 +306,15 @@ def _validate_public_image_url(url: str) -> str:
     if host in ("localhost", "localhost.localdomain") or host.endswith(".local"):
         raise KinopoiskError("Локальные адреса запрещены для прокси изображений.", 400)
     try:
-        infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80))
+        infos = socket.getaddrinfo(
+            host, parsed.port or (443 if parsed.scheme == "https" else 80)
+        )
     except socket.gaierror as exc:
-        raise KinopoiskError(f"Не удалось разрешить хост изображения: {host}", 400) from exc
+        raise KinopoiskError(
+            f"Не удалось разрешить хост изображения: {host}", 400
+        ) from exc
     for info in infos:
-        addr_str = info[4][0]
-        ip = ipaddress.ip_address(addr_str)
+        ip = ipaddress.ip_address(info[4][0])
         if (
             ip.is_private
             or ip.is_loopback
@@ -244,7 +328,7 @@ def _validate_public_image_url(url: str) -> str:
 
 
 class KinopoiskClient:
-    """Client for Kinopoisk Unofficial API v2.2 with local poster caching."""
+    """Pooled client for Kinopoisk Unofficial API v2.2 with parallel fetch & bounded image cache."""
 
     def __init__(
         self,
@@ -253,12 +337,20 @@ class KinopoiskClient:
     ):
         self.cache_dir = Path(cache_dir)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
-        self._injected_client = http_client
+        self._owns_client = http_client is None
+        self._http = http_client or httpx.Client(
+            timeout=DEFAULT_TIMEOUT,
+            follow_redirects=True,
+            limits=httpx.Limits(max_connections=16, max_keepalive_connections=8),
+        )
+        self._prune_lock = threading.Lock()
 
-    def _client(self) -> httpx.Client:
-        if self._injected_client is not None:
-            return self._injected_client
-        return httpx.Client(timeout=DEFAULT_TIMEOUT, follow_redirects=True)
+    def close(self) -> None:
+        if self._owns_client:
+            try:
+                self._http.close()
+            except Exception:
+                pass
 
     def _headers(self, api_key: str) -> dict[str, str]:
         return {
@@ -299,10 +391,8 @@ class KinopoiskClient:
         if not key:
             return self._search_fallback_itunes(cleaned)
 
-        own_client = self._injected_client is None
-        client = self._client()
         try:
-            resp = client.get(
+            resp = self._http.get(
                 f"{KP_BASE_URL}/api/v2.1/films/search-by-keyword",
                 params={"keyword": cleaned, "page": max(1, int(page))},
                 headers=self._headers(key),
@@ -315,13 +405,9 @@ class KinopoiskClient:
             raise KinopoiskError(
                 f"Не удалось подключиться к Kinopoisk API: {exc}", 502
             ) from exc
-        finally:
-            if own_client:
-                client.close()
 
-        raw_films = data.get("films") or []
         items: list[dict[str, Any]] = []
-        for f in raw_films[:15]:
+        for f in (data.get("films") or [])[:15]:
             kp_id = f.get("filmId")
             if not kp_id:
                 continue
@@ -361,10 +447,8 @@ class KinopoiskClient:
 
     def _search_fallback_itunes(self, query: str) -> dict[str, Any]:
         """Lightweight no-key movie search fallback via iTunes Search API."""
-        own_client = self._injected_client is None
-        client = self._client()
         try:
-            resp = client.get(
+            resp = self._http.get(
                 "https://itunes.apple.com/search",
                 params={
                     "term": query,
@@ -379,15 +463,11 @@ class KinopoiskClient:
             payload = resp.json()
         except httpx.HTTPError:
             return {"source": "fallback", "items": []}
-        finally:
-            if own_client:
-                client.close()
 
         items: list[dict[str, Any]] = []
         for r in payload.get("results") or []:
             artwork = (r.get("artworkUrl100") or "").replace("100x100bb", "600x900bb")
             duration_ms = r.get("trackTimeMillis")
-            duration_min = int(round(duration_ms / 60000)) if duration_ms else None
             items.append(
                 {
                     "kinopoisk_id": None,
@@ -401,7 +481,7 @@ class KinopoiskClient:
                     "genres": (r.get("primaryGenreName") or "").strip(),
                     "countries": (r.get("country") or "").strip(),
                     "actors": "",
-                    "duration_min": duration_min,
+                    "duration_min": int(round(duration_ms / 60000)) if duration_ms else None,
                     "poster_url": artwork,
                     "poster_preview_url": r.get("artworkUrl100") or artwork,
                     "short_description": (r.get("shortDescription") or "").strip(),
@@ -409,6 +489,59 @@ class KinopoiskClient:
                 }
             )
         return {"source": "fallback", "items": items}
+
+    def _fetch_staff(self, kp_id: int, headers: dict[str, str]) -> tuple[list[str], list[str]]:
+        directors: list[str] = []
+        actors: list[str] = []
+        try:
+            resp = self._http.get(
+                f"{KP_BASE_URL}/api/v1/staff",
+                params={"filmId": kp_id},
+                headers=headers,
+            )
+            if resp.status_code != 200:
+                return directors, actors
+            staff = resp.json()
+            if not isinstance(staff, list):
+                return directors, actors
+            for person in staff:
+                name = (person.get("nameRu") or person.get("nameEn") or "").strip()
+                if not name:
+                    continue
+                prof = person.get("professionKey")
+                if prof == "DIRECTOR" and len(directors) < 3 and name not in directors:
+                    directors.append(name)
+                elif prof == "ACTOR" and len(actors) < 8 and name not in actors:
+                    actors.append(name)
+        except httpx.HTTPError as exc:
+            logger.warning("Failed to fetch staff for film %s: %s", kp_id, exc)
+        return directors, actors
+
+    def _fetch_images(self, kp_id: int, headers: dict[str, str]) -> list[dict[str, str]]:
+        stills: list[dict[str, str]] = []
+        seen: set[str] = set()
+        for img_type in ("STILL", "WALLPAPER", "SHOOTING"):
+            if len(stills) >= 8:
+                break
+            try:
+                resp = self._http.get(
+                    f"{KP_BASE_URL}/api/v2.2/films/{kp_id}/images",
+                    params={"type": img_type, "page": 1},
+                    headers=headers,
+                )
+                if resp.status_code != 200:
+                    continue
+                for item in resp.json().get("items") or []:
+                    url = (item.get("imageUrl") or "").strip()
+                    prev = (item.get("previewUrl") or url).strip()
+                    if url and url not in seen:
+                        seen.add(url)
+                        stills.append({"image_url": url, "preview_url": prev})
+                        if len(stills) >= 8:
+                            break
+            except httpx.HTTPError:
+                continue
+        return stills
 
     def get_film_details(self, kp_id: int, api_key: str) -> dict[str, Any]:
         key = (api_key or "").strip()
@@ -418,80 +551,40 @@ class KinopoiskClient:
                 400,
             )
 
-        own_client = self._injected_client is None
-        client = self._client()
+        fid = int(kp_id)
         headers = self._headers(key)
+
+        def fetch_detail() -> dict[str, Any]:
+            resp = self._http.get(f"{KP_BASE_URL}/api/v2.2/films/{fid}", headers=headers)
+            self._raise_for_kp_status(resp)
+            return resp.json()
+
         try:
-            detail_resp = client.get(
-                f"{KP_BASE_URL}/api/v2.2/films/{int(kp_id)}", headers=headers
-            )
-            self._raise_for_kp_status(detail_resp)
-            detail = detail_resp.json()
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                f_detail = pool.submit(fetch_detail)
+                f_staff = pool.submit(self._fetch_staff, fid, headers)
+                f_images = pool.submit(self._fetch_images, fid, headers)
 
-            # Staff (directors + actors) — non-fatal if missing
-            directors: list[str] = []
-            actors: list[str] = []
-            try:
-                staff_resp = client.get(
-                    f"{KP_BASE_URL}/api/v1/staff",
-                    params={"filmId": int(kp_id)},
-                    headers=headers,
-                )
-                if staff_resp.status_code == 200:
-                    staff = staff_resp.json()
-                    if isinstance(staff, list):
-                        for person in staff:
-                            name = (
-                                person.get("nameRu") or person.get("nameEn") or ""
-                            ).strip()
-                            if not name:
-                                continue
-                            prof = person.get("professionKey")
-                            if prof == "DIRECTOR" and len(directors) < 3 and name not in directors:
-                                directors.append(name)
-                            elif prof == "ACTOR" and len(actors) < 8 and name not in actors:
-                                actors.append(name)
-            except httpx.HTTPError as exc:
-                logger.warning("Failed to fetch staff for film %s: %s", kp_id, exc)
-
-            # Horizontal backdrops / stills — non-fatal if missing
-            stills: list[dict[str, str]] = []
-            seen_urls: set[str] = set()
-            cover_url = (detail.get("coverUrl") or "").strip()
-            if cover_url:
-                stills.append({"image_url": cover_url, "preview_url": cover_url})
-                seen_urls.add(cover_url)
-
-            for img_type in ("STILL", "WALLPAPER", "SHOOTING"):
-                if len(stills) >= 8:
-                    break
-                try:
-                    img_resp = client.get(
-                        f"{KP_BASE_URL}/api/v2.2/films/{int(kp_id)}/images",
-                        params={"type": img_type, "page": 1},
-                        headers=headers,
-                    )
-                    if img_resp.status_code != 200:
-                        continue
-                    for item in (img_resp.json().get("items") or []):
-                        url = (item.get("imageUrl") or "").strip()
-                        prev = (item.get("previewUrl") or url).strip()
-                        if url and url not in seen_urls:
-                            seen_urls.add(url)
-                            stills.append({"image_url": url, "preview_url": prev})
-                            if len(stills) >= 8:
-                                break
-                except httpx.HTTPError:
-                    continue
+                detail = f_detail.result()
+                directors, actors = f_staff.result()
+                extra_stills = f_images.result()
         except KinopoiskError:
             raise
         except httpx.HTTPError as exc:
             raise KinopoiskError(
                 f"Ошибка сети при загрузке фильма: {exc}", 502
             ) from exc
-        finally:
-            if own_client:
-                client.close()
+
+        stills: list[dict[str, str]] = []
+        seen_urls: set[str] = set()
+        cover_url = (detail.get("coverUrl") or "").strip()
+        if cover_url:
+            stills.append({"image_url": cover_url, "preview_url": cover_url})
+            seen_urls.add(cover_url)
+        for item in extra_stills:
+            if item["image_url"] not in seen_urls and len(stills) < 8:
+                seen_urls.add(item["image_url"])
+                stills.append(item)
 
         genres_list = [
             g.get("genre", "").strip()
@@ -515,7 +608,7 @@ class KinopoiskClient:
         backdrop_url = stills[0]["image_url"] if stills else poster_url
 
         film: dict[str, Any] = {
-            "kinopoisk_id": int(detail.get("kinopoiskId") or kp_id),
+            "kinopoisk_id": int(detail.get("kinopoiskId") or fid),
             "title_ru": title_ru,
             "title_orig": title_orig,
             "year": parse_kp_year(detail.get("year")),
@@ -534,29 +627,44 @@ class KinopoiskClient:
             "poster_url": poster_url,
             "backdrop_url": backdrop_url,
             "stills": stills,
-            "web_url": (detail.get("webUrl") or f"https://www.kinopoisk.ru/film/{kp_id}/").strip(),
+            "web_url": (
+                detail.get("webUrl") or f"https://www.kinopoisk.ru/film/{fid}/"
+            ).strip(),
         }
+        film["hashtags_ru"] = generate_film_hashtags(film, "ru")
+        film["hashtags_en"] = generate_film_hashtags(film, "en")
+        film["formatted_description_ru"] = format_film_description(film, "ru")
+        film["formatted_description_en"] = format_film_description(film, "en")
         return film
+
+    def _prune_cache_if_needed(self) -> None:
+        if not self._prune_lock.acquire(blocking=False):
+            return
+        try:
+            files = [p for p in self.cache_dir.glob("img_*") if p.is_file()]
+            if len(files) <= MAX_CACHED_IMAGES:
+                return
+            files.sort(key=lambda p: p.stat().st_mtime)
+            for old in files[: len(files) - MAX_CACHED_IMAGES]:
+                try:
+                    old.unlink(missing_ok=True)
+                except OSError:
+                    pass
+        finally:
+            self._prune_lock.release()
 
     def fetch_image_cached(self, url: str) -> tuple[bytes, str]:
         """Download and cache a remote poster/still safely for same-origin Canvas drawing."""
         cleaned = _validate_public_image_url(url)
         digest = hashlib.sha256(cleaned.encode("utf-8")).hexdigest()[:32]
 
-        for ext, mime in (
-            (".jpg", "image/jpeg"),
-            (".png", "image/png"),
-            (".webp", "image/webp"),
-            (".gif", "image/gif"),
-        ):
+        for ext, mime in CACHE_EXT_MIME:
             cached = self.cache_dir / f"img_{digest}{ext}"
             if cached.exists() and cached.is_file():
                 return cached.read_bytes(), mime
 
-        own_client = self._injected_client is None
-        client = self._client()
         try:
-            resp = client.get(
+            resp = self._http.get(
                 cleaned,
                 headers={"User-Agent": "STUDIO-T58/4.0"},
             )
@@ -564,10 +672,11 @@ class KinopoiskClient:
                 raise KinopoiskError(
                     f"Не удалось скачать изображение (HTTP {resp.status_code}).", 502
                 )
-            content_type = (resp.headers.get("content-type") or "").split(";")[0].strip().lower()
+            raw = resp.content
+            content_type = (
+                (resp.headers.get("content-type") or "").split(";")[0].strip().lower()
+            )
             if content_type not in ALLOWED_IMAGE_TYPES:
-                # Fallback check by magic bytes
-                raw = resp.content
                 if raw[:3] == b"\xff\xd8\xff":
                     content_type = "image/jpeg"
                 elif raw[:8] == b"\x89PNG\r\n\x1a\n":
@@ -576,21 +685,17 @@ class KinopoiskClient:
                     content_type = "image/webp"
                 else:
                     raise KinopoiskError("Сервер вернул не изображение.", 400)
-            else:
-                raw = resp.content
             if len(raw) > MAX_IMAGE_BYTES:
                 raise KinopoiskError("Изображение слишком большое (> 15 МБ).", 400)
         except KinopoiskError:
             raise
         except httpx.HTTPError as exc:
             raise KinopoiskError(f"Ошибка загрузки изображения: {exc}", 502) from exc
-        finally:
-            if own_client:
-                client.close()
 
         ext = ALLOWED_IMAGE_TYPES[content_type]
         target = self.cache_dir / f"img_{digest}{ext}"
         tmp = self.cache_dir / f"img_{digest}{ext}.tmp"
         tmp.write_bytes(raw)
         tmp.replace(target)
+        self._prune_cache_if_needed()
         return raw, content_type

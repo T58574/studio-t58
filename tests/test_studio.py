@@ -1,7 +1,6 @@
-"""Tests for STUDIO-T58 Film Studio: Kinopoisk parsing, journal DB, cover export, and SSRF guard."""
+"""Tests for STUDIO-T58 Film Studio: Kinopoisk parsing, hashtags, cover export, and SSRF guard."""
 
 import base64
-import json
 
 import httpx
 import pytest
@@ -14,6 +13,7 @@ from studio_t58.kinopoisk import (
     KinopoiskClient,
     KinopoiskError,
     format_film_description,
+    generate_film_hashtags,
     parse_age_rating,
     parse_duration_minutes,
     parse_kp_rating,
@@ -117,44 +117,81 @@ def test_kp_parsers_and_description_formatter():
     assert parse_duration_minutes(126) == 126
     assert parse_age_rating("age16") == "16+"
 
-    desc_ru = format_film_description(
-        {
-            "title_ru": "Железный человек",
-            "title_orig": "Iron Man",
-            "year": 2008,
-            "directors": "Джон Фавро",
-            "genres": "фантастика, боевик",
-            "countries": "США",
-            "duration_min": 126,
-            "age_rating": "12+",
-            "actors": "Роберт Дауни мл., Джефф Бриджес",
-            "rating_kp": 8.0,
-            "rating_imdb": 7.9,
-            "user_rating": 9.0,
-            "description": "Описание фильма.",
-            "user_notes": "Отличный старт.",
-        },
-        "ru",
-    )
+    sample = {
+        "title_ru": "Железный человек",
+        "title_orig": "Iron Man",
+        "year": 2008,
+        "directors": "Джон Фавро",
+        "genres": "фантастика, боевик",
+        "countries": "США",
+        "duration_min": 126,
+        "age_rating": "12+",
+        "actors": "Роберт Дауни мл., Джефф Бриджес",
+        "rating_kp": 8.0,
+        "rating_imdb": 7.9,
+        "user_rating": 9.0,
+        "description": "Описание фильма.",
+    }
+    desc_ru = format_film_description(sample, "ru", include_hashtags=True)
     assert "Железный человек (Iron Man) [2008]" in desc_ru
     assert "Режиссёр: Джон Фавро" in desc_ru
     assert "В ролях: Роберт Дауни мл., Джефф Бриджес" in desc_ru
     assert "Хронометраж: 2 ч 06 мин (12+)" in desc_ru
     assert "Моя оценка 9/10" in desc_ru
-    assert "Отличный старт." in desc_ru
+    assert "#ЖелезныйЧеловек" in desc_ru
+
+    desc_no_tags = format_film_description(sample, "ru", include_hashtags=False)
+    assert "#ЖелезныйЧеловек" not in desc_no_tags
+
+
+def test_generate_film_hashtags_sequel_and_series():
+    sequel = {
+        "title_ru": "Железный человек 2",
+        "title_orig": "Iron Man 2",
+        "year": 2010,
+        "film_type": "FILM",
+        "directors": "Джон Фавро",
+        "genres": "фантастика, приключения, боевик",
+        "actors": "Роберт Дауни мл., Микки Рурк, Скарлетт Йоханссон",
+    }
+    ru_tags = generate_film_hashtags(sequel, "ru")
+    assert "#ЖелезныйЧеловек2" in ru_tags
+    assert "#ЖелезныйЧеловек" in ru_tags
+    assert "#IronMan2" in ru_tags
+    assert "#IronMan" in ru_tags
+    assert "#фильм2010" in ru_tags
+    assert "#фантастика" in ru_tags
+    assert "#ДжонФавро" in ru_tags
+    assert len(ru_tags) <= 15
+    assert len(ru_tags) == len({t.lower() for t in ru_tags})
+
+    series = {
+        "title_ru": "Во все тяжкие",
+        "title_orig": "Breaking Bad",
+        "year": 2008,
+        "film_type": "TV_SERIES",
+        "genres": "драма, криминал",
+    }
+    en_tags = generate_film_hashtags(series, "en")
+    assert "#BreakingBad" in en_tags
+    assert "#series2008" in en_tags
+    assert "#series" in en_tags
 
 
 def test_image_proxy_blocks_private_addresses(tmp_path):
     kp = KinopoiskClient(tmp_path / "cache")
-    with pytest.raises(KinopoiskError):
-        kp.fetch_image_cached("http://127.0.0.1:8765/secret.png")
-    with pytest.raises(KinopoiskError):
-        kp.fetch_image_cached("http://localhost/test.jpg")
-    with pytest.raises(KinopoiskError):
-        kp.fetch_image_cached("file:///etc/passwd")
+    try:
+        with pytest.raises(KinopoiskError):
+            kp.fetch_image_cached("http://127.0.0.1:8765/secret.png")
+        with pytest.raises(KinopoiskError):
+            kp.fetch_image_cached("http://localhost/test.jpg")
+        with pytest.raises(KinopoiskError):
+            kp.fetch_image_cached("file:///etc/passwd")
+    finally:
+        kp.close()
 
 
-def test_studio_api_end_to_end_search_journal_export_and_apply(tmp_path):
+def test_studio_api_end_to_end_search_hashtags_export_and_apply(tmp_path):
     paths = AppPaths.from_root(tmp_path)
     cfg = ConfigStore(paths.config_file)
     cfg.update(kinopoisk_api_key="test-key-placeholder")
@@ -181,7 +218,7 @@ def test_studio_api_end_to_end_search_journal_export_and_apply(tmp_path):
     assert body["source"] == "kinopoisk"
     assert body["items"][0]["kinopoisk_id"] == 61237
 
-    # 2. Full details
+    # 2. Full details + auto hashtags
     r_detail = client.get("/api/studio/film/61237")
     assert r_detail.status_code == 200
     film = r_detail.json()
@@ -189,20 +226,11 @@ def test_studio_api_end_to_end_search_journal_export_and_apply(tmp_path):
     assert "Роберт Дауни мл." in film["actors"]
     assert len(film["stills"]) == 2  # coverUrl + still1
     assert "Режиссёр: Джон Фавро" in film["formatted_description_ru"]
+    assert "#ЖелезныйЧеловек" in film["hashtags_ru"]
+    assert "#IronMan" in film["hashtags_en"]
 
-    # 3. Save to screening journal
-    film["user_rating"] = 9.0
-    film["watch_status"] = "watched"
-    film["user_notes"] = "Классика"
-    film["cover_settings"] = {"preset": "editorial", "posterSide": "right"}
-    r_save = client.post("/api/studio/films", json=film)
-    assert r_save.status_code == 200
-    saved = r_save.json()["film"]
-    assert saved["id"] is not None
-    assert saved["user_rating"] == 9.0
-    assert saved["cover_settings"]["preset"] == "editorial"
-    assert r_save.json()["stats"]["total"] == 1
-    assert r_save.json()["stats"]["counts"]["watched"] == 1
+    # 3. Journal endpoint removed
+    assert client.get("/api/studio/films").status_code == 404
 
     # 4. Export cover PNG to disk
     tiny_png = base64.b64encode(
@@ -214,15 +242,14 @@ def test_studio_api_end_to_end_search_journal_export_and_apply(tmp_path):
         "/api/studio/export-cover",
         json={
             "data_url": f"data:image/png;base64,{tiny_png}",
-            "filename": "Iron_Man_2008",
-            "film_id": saved["id"],
+            "filename": "Iron_Man_2008_cover",
         },
     )
     assert r_exp.status_code == 200
     exp = r_exp.json()
-    assert exp["filename"] == "Iron_Man_2008.png"
+    assert exp["filename"] == "Iron_Man_2008_cover.png"
     assert exp["yt_limit_ok"] is True
-    assert (paths.covers_dir / "Iron_Man_2008.png").exists()
+    assert (paths.covers_dir / "Iron_Man_2008_cover.png").exists()
 
     # 5. Apply metadata to a catalog video
     vid = db.upsert_scanned_file(
@@ -239,18 +266,13 @@ def test_studio_api_end_to_end_search_journal_export_and_apply(tmp_path):
             "title": "Железный человек (2008)",
             "description": film["formatted_description_ru"],
             "tags": "Железный человек, 2008, фантастика",
-            "film_id": saved["id"],
         },
     )
     assert r_apply.status_code == 200
     updated_vid = db.get_video(vid["id"])
     assert updated_vid["title"] == "Железный человек (2008)"
     assert "Джон Фавро" in updated_vid["description"]
-
-    # 6. Delete film from journal
-    r_del = client.delete(f"/api/studio/films/{saved['id']}")
-    assert r_del.status_code == 200
-    assert r_del.json()["stats"]["total"] == 0
+    assert "#ЖелезныйЧеловек" in updated_vid["description"]
 
     mock_http.close()
     manager.shutdown()

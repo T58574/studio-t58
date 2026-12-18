@@ -1,15 +1,14 @@
 # STUDIO-T58
 
-Personal film studio, YouTube/RuTube cover generator, screening journal, AMD AMF GPU video merger, and resumable YouTube archive uploader in a single local desktop app.
+Personal film studio, YouTube/RuTube cover generator with automatic hashtags, AMD AMF GPU video merger, and resumable YouTube archive uploader in a single local desktop app.
 
 ![STUDIO-T58 Dashboard](docs/screenshot.png)
 
 ## Features
 
-- **Film Studio & Cover Lab**: search any movie via Kinopoisk Unofficial API (with no-key fallback), automatically pull high-res posters, horizontal stills, director, genres, cast, runtime, ratings, and synopsis, and generate ready-to-publish 16:9 covers (`1280×720` / `1920×1080`) purely in code via HTML5 Canvas.
-- **4 Cover Presets & Live Customization**: switch between **Cinema**, **Editorial**, **Collector**, and **Bold YT** layouts, place the poster left/right/full-bleed, auto-extract accent colors from the poster, pick from film frames or upload custom artwork, toggle personal & KP/IMDb scores, and export YouTube/RuTube-ready JPEG (< 2 MB) or PNG files.
-- **Film Info Sheet & One-Click Export**: formatted metadata block ready to paste into YouTube / RuTube descriptions or apply directly to any video in the Catalog.
-- **Screening Journal**: local SQLite movie log with watched/planned/watching/dropped statuses, personal 0–10 ratings, notes, statistics, and instant reload into the Cover Lab.
+- **Film Studio & Cover Lab**: search any movie via Kinopoisk Unofficial API (with no-key fallback), automatically pull high-res posters, horizontal stills, director, genres, cast, runtime, ratings, and synopsis, and generate ready-to-publish 16:9 editorial covers (`1280×720` / `1920×1080`) purely in code via HTML5 Canvas.
+- **Editorial Cover Customization**: place the poster left/right/full-bleed, auto-extract accent colors from the poster, pick from film frames or upload custom artwork, toggle personal & KP/IMDb scores with large thumbnail-legible badges, and export YouTube/RuTube-ready JPEG (< 2 MB) or PNG files.
+- **Film Info Sheet & Hashtag Generator**: formatted metadata block plus automatic YouTube/RuTube `#hashtags` ready to copy in one click or apply directly to any video in the Catalog.
 - **Native Desktop Window**: launches in its own standalone window (`pywebview` + Edge WebView2 on Windows) with close-protection during active uploads or renders, plus `--browser` fallback.
 - **Video Merger with AMD AMF GPU Acceleration (FFmpeg 9.x)**: stitch any number of clips losslessly or via AMD AMF (`av1_amf`, `hevc_amf`, `h264_amf`) with MKV/MP4 switching, embedded & YouTube chapters, and part lineage tracking.
 - **Full-Speed Multi-Stream YouTube Uploads**: direct `httpx` implementation of Google Resumable Upload with 1–4 concurrent streams, configurable 16 / 32 / 64 MB chunks, true resume across restarts, and Pacific Time quota tracking.

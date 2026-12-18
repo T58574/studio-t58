@@ -6,7 +6,7 @@
   <title>STUDIO-T58</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&family=Onest:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
@@ -24,10 +24,7 @@
             <span data-i18n="navMerge">Merge</span>
             <span id="mergeNavDot" class="nav-live-dot hidden" aria-hidden="true"></span>
           </button>
-          <button class="view-tab" data-view="studio" type="button">
-            <span data-i18n="navStudio">Film Studio</span>
-            <span id="studioNavCount" class="nav-count-pill tabular hidden">0</span>
-          </button>
+          <button class="view-tab" data-view="studio" type="button" data-i18n="navStudio">Film Studio</button>
         </nav>
 
         <div id="authBadge" class="auth-pill">
@@ -184,297 +181,6 @@
       </section>
     </div>
 
-    <!-- FILM STUDIO & COVER LAB VIEW -->
-    <div id="studioView" class="view-container hidden">
-      <!-- Studio Top Bar: Search + Sub-navigation -->
-      <section class="panel studio-header-panel">
-        <div class="studio-header-row">
-          <div class="studio-subnav" role="tablist">
-            <button class="studio-subtab active" data-studio-tab="lab" type="button" data-i18n="studioTabLab">Cover Lab</button>
-            <button class="studio-subtab" data-studio-tab="journal" type="button">
-              <span data-i18n="studioTabJournal">Screening Journal</span>
-              <span id="studioJournalTabCount" class="tab-count tabular">0</span>
-            </button>
-          </div>
-
-          <div class="studio-search-box">
-            <div class="studio-search-input-wrap">
-              <input
-                id="studioSearchInput"
-                class="input"
-                type="search"
-                data-i18n-placeholder="studioSearchPlaceholder"
-                placeholder="Search film on Kinopoisk, e.g. Iron Man…"
-                autocomplete="off"
-              />
-              <div id="studioSearchResults" class="studio-search-dropdown hidden"></div>
-            </div>
-            <button id="studioSearchBtn" class="btn btn-primary" type="button" data-i18n="studioSearchBtn">Find film</button>
-            <button id="studioNewManualBtn" class="btn btn-secondary" type="button" data-i18n="studioNewManual">Blank cover</button>
-          </div>
-        </div>
-        <div id="studioApiWarn" class="studio-inline-hint hidden">
-          <span data-i18n="studioNoKeyHint">Kinopoisk API key is not configured — using limited fallback search.</span>
-          <button id="studioOpenSettingsBtn" class="btn btn-ghost btn-xs" type="button" data-i18n="studioConfigureKey">Add API key</button>
-        </div>
-      </section>
-
-      <!-- Sub-view A: Cover Lab + Film Info Dossier -->
-      <div id="studioLabSubView" class="studio-lab-grid">
-        <!-- Left column: Canvas Stage + Film Dossier -->
-        <div class="studio-main-col">
-          <section class="panel studio-stage-panel">
-            <div class="studio-stage-toolbar">
-              <div class="studio-preset-strip" role="group" aria-label="Cover preset">
-                <button class="preset-btn active" data-preset="cinema" type="button" data-i18n="presetCinema">Cinema</button>
-                <button class="preset-btn" data-preset="editorial" type="button" data-i18n="presetEditorial">Editorial</button>
-                <button class="preset-btn" data-preset="poster_card" type="button" data-i18n="presetCard">Collector</button>
-                <button class="preset-btn" data-preset="yt_bold" type="button" data-i18n="presetYtBold">Bold YT</button>
-              </div>
-
-              <div class="studio-stage-switches">
-                <div class="segmented" role="group" aria-label="Poster position">
-                  <button class="seg-btn seg-wide active" data-poster-side="left" type="button" data-i18n="posterLeft">Left</button>
-                  <button class="seg-btn seg-wide" data-poster-side="right" type="button" data-i18n="posterRight">Right</button>
-                  <button class="seg-btn seg-wide" data-poster-side="none" type="button" data-i18n="posterNone">Full</button>
-                </div>
-                <div class="segmented" role="group" aria-label="Canvas resolution">
-                  <button class="seg-btn seg-wide active" data-resolution="1280x720" type="button">720p</button>
-                  <button class="seg-btn seg-wide" data-resolution="1920x1080" type="button">1080p</button>
-                </div>
-              </div>
-            </div>
-
-            <div class="studio-canvas-frame">
-              <canvas id="studioCanvas" width="1280" height="720"></canvas>
-              <div id="studioCanvasLoading" class="studio-canvas-loading hidden">
-                <span data-i18n="studioLoadingFilm">Loading film data &amp; poster…</span>
-              </div>
-            </div>
-
-            <div class="studio-export-bar">
-              <div class="studio-export-left">
-                <div class="segmented" role="group" aria-label="Export format">
-                  <button class="seg-btn seg-wide active" data-export-format="jpeg" type="button">JPG</button>
-                  <button class="seg-btn seg-wide" data-export-format="png" type="button">PNG</button>
-                </div>
-                <div class="studio-export-dir-wrap">
-                  <input id="studioCoverOutDir" class="input input-sm" type="text" data-i18n-placeholder="studioOutDirPlaceholder" placeholder="Covers output folder" spellcheck="false" />
-                  <button id="studioPickCoverDirBtn" class="btn btn-ghost btn-sm" type="button" data-i18n="chooseFolder">Folder</button>
-                </div>
-              </div>
-
-              <div class="studio-export-actions">
-                <button id="studioSaveJournalBtn" class="btn btn-secondary" type="button" data-i18n="studioSaveJournal">Save to journal</button>
-                <button id="studioDownloadBtn" class="btn btn-ghost" type="button" data-i18n="studioDownloadBrowser">Download</button>
-                <button id="studioExportBtn" class="btn btn-primary" type="button" data-i18n="studioExportCover">Export cover</button>
-              </div>
-            </div>
-            <div id="studioExportResult" class="studio-export-result hidden"></div>
-          </section>
-
-          <!-- Film Info Extractor / Dossier -->
-          <section class="panel studio-dossier-panel">
-            <div class="panel-head">
-              <div class="panel-title-wrap">
-                <h2 data-i18n="studioDossierTitle">Film info sheet</h2>
-                <span id="studioDossierBadges" class="dossier-rating-pills tabular"></span>
-              </div>
-              <div class="panel-actions">
-                <button id="studioCopyTitleBtn" class="btn btn-ghost btn-sm" type="button" data-i18n="studioCopyTitle">Copy title</button>
-                <button id="studioCopyDescBtn" class="btn btn-secondary btn-sm" type="button" data-i18n="studioCopyDesc">Copy for YT / RuTube</button>
-                <a id="studioKpLink" data-external-link class="btn btn-ghost btn-sm hidden" href="#" target="_blank" rel="noopener">Кинопоиск</a>
-              </div>
-            </div>
-
-            <div id="studioDossierContent" class="dossier-content">
-              <div class="empty-state compact-empty">
-                <p class="empty-title" data-i18n="studioDossierEmptyTitle">Search any film above</p>
-                <p class="empty-sub" data-i18n="studioDossierEmptySub">Director, genres, cast, ratings, and synopsis will load automatically together with the poster and frames.</p>
-              </div>
-            </div>
-
-            <div class="dossier-apply-bar">
-              <div class="dossier-apply-left">
-                <span class="dossier-apply-label" data-i18n="studioApplyLabel">Apply description &amp; tags to catalog video:</span>
-                <select id="studioTargetVideoSelect" class="input input-sm"></select>
-              </div>
-              <button id="studioApplyVideoBtn" class="btn btn-secondary btn-sm" type="button" data-i18n="studioApplyBtn">Apply to video</button>
-            </div>
-          </section>
-        </div>
-
-        <!-- Right column: Cover & Journal Inspector -->
-        <aside class="studio-inspector-col">
-          <section class="panel inspector-panel">
-            <div class="inspector-section">
-              <h3 class="inspector-title" data-i18n="inspTextTitle">Cover text</h3>
-              <div class="field">
-                <label for="studioTitleInput" data-i18n="inspFilmTitle">Film title</label>
-                <input id="studioTitleInput" class="input input-sm" type="text" placeholder="Железный человек" />
-              </div>
-              <div class="field-row-2">
-                <div class="field">
-                  <label for="studioSubtitleInput" data-i18n="inspSubtitle">Original / subtitle</label>
-                  <input id="studioSubtitleInput" class="input input-sm" type="text" placeholder="Iron Man" />
-                </div>
-                <div class="field">
-                  <label for="studioBadgeInput" data-i18n="inspTopBadge">Top label</label>
-                  <input id="studioBadgeInput" class="input input-sm" type="text" placeholder="КИНООБЗОР" />
-                </div>
-              </div>
-              <div class="field">
-                <label for="studioHookInput" data-i18n="inspHook">Short description / hook</label>
-                <textarea id="studioHookInput" class="input textarea input-sm" rows="3" placeholder="Короткое описание или слоган для обложки"></textarea>
-              </div>
-            </div>
-
-            <div class="inspector-section">
-              <h3 class="inspector-title" data-i18n="inspRatingTitle">Score &amp; journal</h3>
-              <div class="field-row-2">
-                <div class="field">
-                  <label for="studioUserRatingInput" data-i18n="inspMyRating">My score (0–10)</label>
-                  <input id="studioUserRatingInput" class="input input-sm tabular" type="number" min="0" max="10" step="0.5" placeholder="8.5" />
-                </div>
-                <div class="field">
-                  <label for="studioWatchStatusSelect" data-i18n="inspStatus">Status</label>
-                  <select id="studioWatchStatusSelect" class="input input-sm">
-                    <option value="watched" data-i18n="statusWatched">Watched</option>
-                    <option value="planned" data-i18n="statusPlanned">Planned</option>
-                    <option value="watching" data-i18n="statusWatching">Watching</option>
-                    <option value="dropped" data-i18n="statusDropped">Dropped</option>
-                  </select>
-                </div>
-              </div>
-              <div class="quick-scores" aria-label="Quick score">
-                <button class="score-chip" data-quick-score="6" type="button">6</button>
-                <button class="score-chip" data-quick-score="7" type="button">7</button>
-                <button class="score-chip" data-quick-score="7.5" type="button">7.5</button>
-                <button class="score-chip" data-quick-score="8" type="button">8</button>
-                <button class="score-chip" data-quick-score="8.5" type="button">8.5</button>
-                <button class="score-chip" data-quick-score="9" type="button">9</button>
-                <button class="score-chip" data-quick-score="9.5" type="button">9.5</button>
-                <button class="score-chip" data-quick-score="10" type="button">10</button>
-              </div>
-              <div class="field-row-2">
-                <div class="field">
-                  <label for="studioWatchedDateInput" data-i18n="inspWatchedDate">Watched date</label>
-                  <input id="studioWatchedDateInput" class="input input-sm tabular" type="date" />
-                </div>
-                <div class="field">
-                  <label for="studioYearInput" data-i18n="inspYear">Year</label>
-                  <input id="studioYearInput" class="input input-sm tabular" type="number" min="1888" max="2100" placeholder="2008" />
-                </div>
-              </div>
-              <div class="field">
-                <label for="studioGenresInput" data-i18n="inspGenres">Genres</label>
-                <input id="studioGenresInput" class="input input-sm" type="text" placeholder="фантастика, боевик" />
-              </div>
-              <div class="field">
-                <label for="studioNotesInput" data-i18n="inspNotes">Personal notes</label>
-                <textarea id="studioNotesInput" class="input textarea input-sm" rows="2" data-i18n-placeholder="inspNotesPlaceholder" placeholder="Короткие впечатления для дневника…"></textarea>
-              </div>
-              <div class="inspector-toggles">
-                <label class="checkbox-inline"><input id="studioShowMyScore" type="checkbox" checked /> <span data-i18n="toggleMyScore">My score</span></label>
-                <label class="checkbox-inline"><input id="studioShowRatings" type="checkbox" checked /> <span data-i18n="toggleKpImdb">KP / IMDb</span></label>
-                <label class="checkbox-inline"><input id="studioShowMeta" type="checkbox" checked /> <span data-i18n="toggleMeta">Year &amp; genre</span></label>
-                <label class="checkbox-inline"><input id="studioShowBrand" type="checkbox" checked /> <span>STUDIO-T58</span></label>
-              </div>
-            </div>
-
-            <div class="inspector-section">
-              <h3 class="inspector-title" data-i18n="inspVisualTitle">Visual &amp; artwork</h3>
-              <div class="color-row">
-                <input id="studioAccentInput" class="color-picker" type="color" value="#e0a44b" />
-                <div class="swatch-row">
-                  <button class="swatch-btn" data-swatch="#e0a44b" style="background:#e0a44b" type="button" title="Amber"></button>
-                  <button class="swatch-btn" data-swatch="#e04f4f" style="background:#e04f4f" type="button" title="Crimson"></button>
-                  <button class="swatch-btn" data-swatch="#4fa3e0" style="background:#4fa3e0" type="button" title="Steel Blue"></button>
-                  <button class="swatch-btn" data-swatch="#4fd18b" style="background:#4fd18b" type="button" title="Emerald"></button>
-                  <button class="swatch-btn" data-swatch="#b07ce8" style="background:#b07ce8" type="button" title="Violet"></button>
-                  <button class="swatch-btn" data-swatch="#e4e4e7" style="background:#e4e4e7" type="button" title="Silver"></button>
-                </div>
-                <button id="studioAutoColorBtn" class="btn btn-ghost btn-xs" type="button" data-i18n="inspAutoColor">Auto</button>
-              </div>
-
-              <div class="slider-row">
-                <label for="studioDimRange"><span data-i18n="inspBackdropDim">Backdrop dim</span> <strong id="studioDimValue" class="tabular">68%</strong></label>
-                <input id="studioDimRange" type="range" min="20" max="95" value="68" />
-              </div>
-
-              <div class="slider-row">
-                <label for="studioTitleScaleRange"><span data-i18n="inspTitleScale">Title scale</span> <strong id="studioTitleScaleValue" class="tabular">100%</strong></label>
-                <input id="studioTitleScaleRange" type="range" min="75" max="130" value="100" />
-              </div>
-
-              <div class="field">
-                <label data-i18n="inspBackdropFrames">Backdrop frame</label>
-                <div id="studioStillsStrip" class="stills-strip"></div>
-              </div>
-
-              <div class="custom-upload-row">
-                <label class="btn btn-secondary btn-xs file-btn">
-                  <span data-i18n="inspUploadPoster">Upload poster</span>
-                  <input id="studioCustomPosterFile" type="file" accept="image/png,image/jpeg,image/webp" hidden />
-                </label>
-                <label class="btn btn-secondary btn-xs file-btn">
-                  <span data-i18n="inspUploadBackdrop">Upload backdrop</span>
-                  <input id="studioCustomBackdropFile" type="file" accept="image/png,image/jpeg,image/webp" hidden />
-                </label>
-              </div>
-            </div>
-          </section>
-        </aside>
-      </div>
-
-      <!-- Sub-view B: Screening Journal -->
-      <div id="studioJournalSubView" class="hidden">
-        <section class="panel journal-stats-bar">
-          <div class="journal-stat">
-            <span class="journal-stat-label" data-i18n="jStatTotal">In studio</span>
-            <strong id="jStatTotal" class="journal-stat-value tabular">0</strong>
-          </div>
-          <div class="journal-stat">
-            <span class="journal-stat-label" data-i18n="jStatWatched">Watched</span>
-            <strong id="jStatWatched" class="journal-stat-value tabular">0</strong>
-          </div>
-          <div class="journal-stat">
-            <span class="journal-stat-label" data-i18n="jStatAvg">Average score</span>
-            <strong id="jStatAvg" class="journal-stat-value tabular">—</strong>
-          </div>
-          <div class="journal-stat">
-            <span class="journal-stat-label" data-i18n="jStatHours">Watch time</span>
-            <strong id="jStatHours" class="journal-stat-value tabular">0 h</strong>
-          </div>
-        </section>
-
-        <section class="panel journal-catalog-panel">
-          <div class="catalog-toolbar">
-            <div class="tabs" role="tablist">
-              <button class="tab active" data-journal-filter="all" type="button"><span data-i18n="jFilterAll">All</span> <span class="tab-count tabular" data-jcount="all">0</span></button>
-              <button class="tab" data-journal-filter="watched" type="button"><span data-i18n="statusWatched">Watched</span> <span class="tab-count tabular" data-jcount="watched">0</span></button>
-              <button class="tab" data-journal-filter="planned" type="button"><span data-i18n="statusPlanned">Planned</span> <span class="tab-count tabular" data-jcount="planned">0</span></button>
-              <button class="tab" data-journal-filter="watching" type="button"><span data-i18n="statusWatching">Watching</span> <span class="tab-count tabular" data-jcount="watching">0</span></button>
-              <button class="tab" data-journal-filter="dropped" type="button"><span data-i18n="statusDropped">Dropped</span> <span class="tab-count tabular" data-jcount="dropped">0</span></button>
-            </div>
-            <div class="catalog-right-controls">
-              <select id="journalSortSelect" class="input input-sm">
-                <option value="updated" data-i18n="jSortRecent">Recently updated</option>
-                <option value="user_rating" data-i18n="jSortMyScore">My score</option>
-                <option value="rating_kp" data-i18n="jSortKp">Kinopoisk rating</option>
-                <option value="year" data-i18n="jSortYear">Release year</option>
-              </select>
-              <div class="search-wrap">
-                <input id="journalSearchInput" class="input input-sm" type="search" data-i18n-placeholder="jSearchPlaceholder" placeholder="Filter films…" />
-              </div>
-            </div>
-          </div>
-
-          <div id="journalGrid" class="journal-grid"></div>
-        </section>
-      </div>
-    </div>
-
     <!-- MERGE VIEW -->
     <div id="mergeView" class="view-container hidden">
       <section class="panel merge-status-bar">
@@ -600,17 +306,8 @@
 
     <!-- FILM STUDIO & COVER LAB VIEW -->
     <div id="studioView" class="view-container hidden">
-      <!-- Studio Top Bar: Search + Sub-navigation -->
       <section class="panel studio-header-panel">
         <div class="studio-header-row">
-          <div class="studio-subnav" role="tablist">
-            <button class="studio-subtab active" data-studio-tab="lab" type="button" data-i18n="studioTabLab">Cover Lab</button>
-            <button class="studio-subtab" data-studio-tab="journal" type="button">
-              <span data-i18n="studioTabJournal">Screening Journal</span>
-              <span id="studioJournalTabCount" class="tab-count tabular">0</span>
-            </button>
-          </div>
-
           <div class="studio-search-box">
             <div class="studio-search-input-wrap">
               <input
@@ -633,25 +330,20 @@
         </div>
       </section>
 
-      <!-- Sub-view A: Cover Lab + Film Info Dossier -->
       <div id="studioLabSubView" class="studio-lab-grid">
         <!-- Left column: Canvas Stage + Film Dossier -->
         <div class="studio-main-col">
           <section class="panel studio-stage-panel">
             <div class="studio-stage-toolbar">
-              <div class="studio-preset-strip" role="group" aria-label="Cover preset">
-                <button class="preset-btn active" data-preset="cinema" type="button" data-i18n="presetCinema">Cinema</button>
-                <button class="preset-btn" data-preset="editorial" type="button" data-i18n="presetEditorial">Editorial</button>
-                <button class="preset-btn" data-preset="poster_card" type="button" data-i18n="presetCard">Collector</button>
-                <button class="preset-btn" data-preset="yt_bold" type="button" data-i18n="presetYtBold">Bold YT</button>
-              </div>
-
               <div class="studio-stage-switches">
                 <div class="segmented" role="group" aria-label="Poster position">
                   <button class="seg-btn seg-wide active" data-poster-side="left" type="button" data-i18n="posterLeft">Left</button>
                   <button class="seg-btn seg-wide" data-poster-side="right" type="button" data-i18n="posterRight">Right</button>
                   <button class="seg-btn seg-wide" data-poster-side="none" type="button" data-i18n="posterNone">Full</button>
                 </div>
+              </div>
+
+              <div class="studio-stage-switches">
                 <div class="segmented" role="group" aria-label="Canvas resolution">
                   <button class="seg-btn seg-wide active" data-resolution="1280x720" type="button">720p</button>
                   <button class="seg-btn seg-wide" data-resolution="1920x1080" type="button">1080p</button>
@@ -679,7 +371,6 @@
               </div>
 
               <div class="studio-export-actions">
-                <button id="studioSaveJournalBtn" class="btn btn-secondary" type="button" data-i18n="studioSaveJournal">Save to journal</button>
                 <button id="studioDownloadBtn" class="btn btn-ghost" type="button" data-i18n="studioDownloadBrowser">Download</button>
                 <button id="studioExportBtn" class="btn btn-primary" type="button" data-i18n="studioExportCover">Export cover</button>
               </div>
@@ -708,6 +399,29 @@
               </div>
             </div>
 
+            <!-- Hashtags Generator Block -->
+            <div class="dossier-hashtags-box">
+              <div class="dossier-hashtags-head">
+                <span class="dossier-key" data-i18n="studioHashtagsTitle">Hashtags for YouTube / RuTube</span>
+                <div class="dossier-hashtags-tools">
+                  <label class="checkbox-inline compact-toggle">
+                    <input id="studioIncludeHashtags" type="checkbox" checked />
+                    <span data-i18n="studioIncludeHashtags">Include in description</span>
+                  </label>
+                  <button id="studioRegenHashtagsBtn" class="btn btn-ghost btn-xs" type="button" data-i18n="studioRegenHashtags">Regenerate</button>
+                  <button id="studioCopyHashtagsBtn" class="btn btn-secondary btn-xs" type="button" data-i18n="studioCopyHashtags">Copy hashtags</button>
+                </div>
+              </div>
+              <textarea
+                id="studioHashtagsInput"
+                class="input textarea input-sm dossier-hashtags-input"
+                rows="2"
+                data-i18n-placeholder="studioHashtagsPlaceholder"
+                placeholder="#ЖелезныйЧеловек #IronMan #кино #фильм #обзорфильма"
+                spellcheck="false"
+              ></textarea>
+            </div>
+
             <div class="dossier-apply-bar">
               <div class="dossier-apply-left">
                 <span class="dossier-apply-label" data-i18n="studioApplyLabel">Apply description &amp; tags to catalog video:</span>
@@ -718,7 +432,7 @@
           </section>
         </div>
 
-        <!-- Right column: Cover & Journal Inspector -->
+        <!-- Right column: Cover Inspector -->
         <aside class="studio-inspector-col">
           <section class="panel inspector-panel">
             <div class="inspector-section">
@@ -744,20 +458,15 @@
             </div>
 
             <div class="inspector-section">
-              <h3 class="inspector-title" data-i18n="inspRatingTitle">Score &amp; journal</h3>
+              <h3 class="inspector-title" data-i18n="inspRatingTitle">Score &amp; details</h3>
               <div class="field-row-2">
                 <div class="field">
                   <label for="studioUserRatingInput" data-i18n="inspMyRating">My score (0–10)</label>
                   <input id="studioUserRatingInput" class="input input-sm tabular" type="number" min="0" max="10" step="0.5" placeholder="8.5" />
                 </div>
                 <div class="field">
-                  <label for="studioWatchStatusSelect" data-i18n="inspStatus">Status</label>
-                  <select id="studioWatchStatusSelect" class="input input-sm">
-                    <option value="watched" data-i18n="statusWatched">Watched</option>
-                    <option value="planned" data-i18n="statusPlanned">Planned</option>
-                    <option value="watching" data-i18n="statusWatching">Watching</option>
-                    <option value="dropped" data-i18n="statusDropped">Dropped</option>
-                  </select>
+                  <label for="studioYearInput" data-i18n="inspYear">Year</label>
+                  <input id="studioYearInput" class="input input-sm tabular" type="number" min="1888" max="2100" placeholder="2008" />
                 </div>
               </div>
               <div class="quick-scores" aria-label="Quick score">
@@ -769,24 +478,11 @@
                 <button class="score-chip" data-quick-score="9" type="button">9</button>
                 <button class="score-chip" data-quick-score="9.5" type="button">9.5</button>
                 <button class="score-chip" data-quick-score="10" type="button">10</button>
-              </div>
-              <div class="field-row-2">
-                <div class="field">
-                  <label for="studioWatchedDateInput" data-i18n="inspWatchedDate">Watched date</label>
-                  <input id="studioWatchedDateInput" class="input input-sm tabular" type="date" />
-                </div>
-                <div class="field">
-                  <label for="studioYearInput" data-i18n="inspYear">Year</label>
-                  <input id="studioYearInput" class="input input-sm tabular" type="number" min="1888" max="2100" placeholder="2008" />
-                </div>
+                <button class="score-chip score-chip-clear" data-quick-score="" type="button" title="Clear">&times;</button>
               </div>
               <div class="field">
                 <label for="studioGenresInput" data-i18n="inspGenres">Genres</label>
                 <input id="studioGenresInput" class="input input-sm" type="text" placeholder="фантастика, боевик" />
-              </div>
-              <div class="field">
-                <label for="studioNotesInput" data-i18n="inspNotes">Personal notes</label>
-                <textarea id="studioNotesInput" class="input textarea input-sm" rows="2" data-i18n-placeholder="inspNotesPlaceholder" placeholder="Короткие впечатления для дневника…"></textarea>
               </div>
               <div class="inspector-toggles">
                 <label class="checkbox-inline"><input id="studioShowMyScore" type="checkbox" checked /> <span data-i18n="toggleMyScore">My score</span></label>
@@ -839,53 +535,6 @@
             </div>
           </section>
         </aside>
-      </div>
-
-      <!-- Sub-view B: Screening Journal -->
-      <div id="studioJournalSubView" class="hidden">
-        <section class="panel journal-stats-bar">
-          <div class="journal-stat">
-            <span class="journal-stat-label" data-i18n="jStatTotal">In studio</span>
-            <strong id="jStatTotal" class="journal-stat-value tabular">0</strong>
-          </div>
-          <div class="journal-stat">
-            <span class="journal-stat-label" data-i18n="jStatWatched">Watched</span>
-            <strong id="jStatWatched" class="journal-stat-value tabular">0</strong>
-          </div>
-          <div class="journal-stat">
-            <span class="journal-stat-label" data-i18n="jStatAvg">Average score</span>
-            <strong id="jStatAvg" class="journal-stat-value tabular">—</strong>
-          </div>
-          <div class="journal-stat">
-            <span class="journal-stat-label" data-i18n="jStatHours">Watch time</span>
-            <strong id="jStatHours" class="journal-stat-value tabular">0 h</strong>
-          </div>
-        </section>
-
-        <section class="panel journal-catalog-panel">
-          <div class="catalog-toolbar">
-            <div class="tabs" role="tablist">
-              <button class="tab active" data-journal-filter="all" type="button"><span data-i18n="jFilterAll">All</span> <span class="tab-count tabular" data-jcount="all">0</span></button>
-              <button class="tab" data-journal-filter="watched" type="button"><span data-i18n="statusWatched">Watched</span> <span class="tab-count tabular" data-jcount="watched">0</span></button>
-              <button class="tab" data-journal-filter="planned" type="button"><span data-i18n="statusPlanned">Planned</span> <span class="tab-count tabular" data-jcount="planned">0</span></button>
-              <button class="tab" data-journal-filter="watching" type="button"><span data-i18n="statusWatching">Watching</span> <span class="tab-count tabular" data-jcount="watching">0</span></button>
-              <button class="tab" data-journal-filter="dropped" type="button"><span data-i18n="statusDropped">Dropped</span> <span class="tab-count tabular" data-jcount="dropped">0</span></button>
-            </div>
-            <div class="catalog-right-controls">
-              <select id="journalSortSelect" class="input input-sm">
-                <option value="updated" data-i18n="jSortRecent">Recently updated</option>
-                <option value="user_rating" data-i18n="jSortMyScore">My score</option>
-                <option value="rating_kp" data-i18n="jSortKp">Kinopoisk rating</option>
-                <option value="year" data-i18n="jSortYear">Release year</option>
-              </select>
-              <div class="search-wrap">
-                <input id="journalSearchInput" class="input input-sm" type="search" data-i18n-placeholder="jSearchPlaceholder" placeholder="Filter films…" />
-              </div>
-            </div>
-          </div>
-
-          <div id="journalGrid" class="journal-grid"></div>
-        </section>
       </div>
     </div>
 

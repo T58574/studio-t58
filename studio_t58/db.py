@@ -37,17 +37,6 @@ MERGE_STATUS_DONE = "done"
 MERGE_STATUS_FAILED = "failed"
 MERGE_STATUS_CANCELLED = "cancelled"
 
-WATCH_STATUS_WATCHED = "watched"
-WATCH_STATUS_PLANNED = "planned"
-WATCH_STATUS_WATCHING = "watching"
-WATCH_STATUS_DROPPED = "dropped"
-VALID_WATCH_STATUSES = (
-    WATCH_STATUS_WATCHED,
-    WATCH_STATUS_PLANNED,
-    WATCH_STATUS_WATCHING,
-    WATCH_STATUS_DROPPED,
-)
-
 
 def utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -164,41 +153,6 @@ class Database:
                         FOREIGN KEY (job_id) REFERENCES merge_jobs(id) ON DELETE CASCADE
                     );
                     CREATE INDEX IF NOT EXISTS idx_merge_parts_job ON merge_parts(job_id, position);
-
-                    CREATE TABLE IF NOT EXISTS films (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        kinopoisk_id INTEGER UNIQUE,
-                        title_ru TEXT NOT NULL,
-                        title_orig TEXT NOT NULL DEFAULT '',
-                        year INTEGER,
-                        film_type TEXT NOT NULL DEFAULT 'FILM',
-                        directors TEXT NOT NULL DEFAULT '',
-                        genres TEXT NOT NULL DEFAULT '',
-                        countries TEXT NOT NULL DEFAULT '',
-                        actors TEXT NOT NULL DEFAULT '',
-                        duration_min INTEGER,
-                        age_rating TEXT NOT NULL DEFAULT '',
-                        slogan TEXT NOT NULL DEFAULT '',
-                        short_description TEXT NOT NULL DEFAULT '',
-                        description TEXT NOT NULL DEFAULT '',
-                        rating_kp REAL,
-                        rating_imdb REAL,
-                        user_rating REAL,
-                        watch_status TEXT NOT NULL DEFAULT 'watched',
-                        watched_at TEXT NOT NULL DEFAULT '',
-                        user_notes TEXT NOT NULL DEFAULT '',
-                        poster_url TEXT NOT NULL DEFAULT '',
-                        backdrop_url TEXT NOT NULL DEFAULT '',
-                        stills_json TEXT NOT NULL DEFAULT '[]',
-                        web_url TEXT NOT NULL DEFAULT '',
-                        cover_settings_json TEXT NOT NULL DEFAULT '{}',
-                        cover_path TEXT NOT NULL DEFAULT '',
-                        linked_video_id INTEGER,
-                        created_at TEXT NOT NULL,
-                        updated_at TEXT NOT NULL
-                    );
-                    CREATE INDEX IF NOT EXISTS idx_films_status ON films(watch_status);
-                    CREATE INDEX IF NOT EXISTS idx_films_kp_id ON films(kinopoisk_id);
                     """
                 )
                 # Lightweight schema migration for existing DBs.
@@ -1132,6 +1086,12 @@ class Database:
                     "INSERT INTO events (video_id, ts, level, message) VALUES (?, ?, ?, ?)",
                     (video_id, utc_now_iso(), level, message),
                 )
+                conn.execute(
+                    """
+                    DELETE FROM events
+                    WHERE id NOT IN (SELECT id FROM events ORDER BY id DESC LIMIT 500)
+                    """
+                )
                 conn.commit()
             finally:
                 conn.close()
@@ -1144,227 +1104,5 @@ class Database:
                     "SELECT * FROM events ORDER BY id DESC LIMIT ?", (limit,)
                 ).fetchall()
                 return [dict(r) for r in rows]
-            finally:
-                conn.close()
-
-    # --- Film Studio & Screening Journal ---
-
-    @staticmethod
-    def _deserialize_film(row: sqlite3.Row | None) -> dict[str, Any] | None:
-        if row is None:
-            return None
-        d = dict(row)
-        try:
-            d["stills"] = json.loads(d.get("stills_json") or "[]")
-        except (ValueError, TypeError):
-            d["stills"] = []
-        try:
-            d["cover_settings"] = json.loads(d.get("cover_settings_json") or "{}")
-        except (ValueError, TypeError):
-            d["cover_settings"] = {}
-        d.pop("stills_json", None)
-        d.pop("cover_settings_json", None)
-        return d
-
-    def get_film(self, film_id: int) -> dict[str, Any] | None:
-        with self._lock:
-            conn = _connect(self.db_path)
-            try:
-                row = conn.execute(
-                    "SELECT * FROM films WHERE id = ?", (int(film_id),)
-                ).fetchone()
-                return self._deserialize_film(row)
-            finally:
-                conn.close()
-
-    def get_film_by_kp_id(self, kinopoisk_id: int) -> dict[str, Any] | None:
-        with self._lock:
-            conn = _connect(self.db_path)
-            try:
-                row = conn.execute(
-                    "SELECT * FROM films WHERE kinopoisk_id = ?", (int(kinopoisk_id),)
-                ).fetchone()
-                return self._deserialize_film(row)
-            finally:
-                conn.close()
-
-    def list_films(
-        self, watch_status: str | None = None, search: str | None = None
-    ) -> list[dict[str, Any]]:
-        clauses: list[str] = []
-        params: list[Any] = []
-        if watch_status and watch_status in VALID_WATCH_STATUSES:
-            clauses.append("watch_status = ?")
-            params.append(watch_status)
-        if search and search.strip():
-            like = f"%{search.strip()}%"
-            clauses.append(
-                "(title_ru LIKE ? OR title_orig LIKE ? OR directors LIKE ? OR genres LIKE ? OR actors LIKE ?)"
-            )
-            params.extend([like, like, like, like, like])
-        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-        with self._lock:
-            conn = _connect(self.db_path)
-            try:
-                rows = conn.execute(
-                    f"SELECT * FROM films {where} ORDER BY updated_at DESC, id DESC",
-                    params,
-                ).fetchall()
-                return [self._deserialize_film(r) for r in rows if r is not None]
-            finally:
-                conn.close()
-
-    def upsert_film(self, data: dict[str, Any]) -> dict[str, Any]:
-        now = utc_now_iso()
-        watch_status = str(data.get("watch_status") or WATCH_STATUS_WATCHED).strip().lower()
-        if watch_status not in VALID_WATCH_STATUSES:
-            watch_status = WATCH_STATUS_WATCHED
-
-        user_rating = data.get("user_rating")
-        if user_rating is not None and user_rating != "":
-            try:
-                user_rating = round(max(0.0, min(10.0, float(user_rating))), 1)
-            except (ValueError, TypeError):
-                user_rating = None
-        else:
-            user_rating = None
-
-        kp_id_raw = data.get("kinopoisk_id")
-        kp_id = int(kp_id_raw) if kp_id_raw is not None and str(kp_id_raw).strip() else None
-
-        stills_json = json.dumps(data.get("stills") or [], ensure_ascii=False)
-        cover_settings_json = json.dumps(
-            data.get("cover_settings") or {}, ensure_ascii=False
-        )
-
-        fields = {
-            "kinopoisk_id": kp_id,
-            "title_ru": str(data.get("title_ru") or "").strip() or "Без названия",
-            "title_orig": str(data.get("title_orig") or "").strip(),
-            "year": int(data["year"]) if data.get("year") else None,
-            "film_type": str(data.get("film_type") or "FILM").strip(),
-            "directors": str(data.get("directors") or "").strip(),
-            "genres": str(data.get("genres") or "").strip(),
-            "countries": str(data.get("countries") or "").strip(),
-            "actors": str(data.get("actors") or "").strip(),
-            "duration_min": int(data["duration_min"]) if data.get("duration_min") else None,
-            "age_rating": str(data.get("age_rating") or "").strip(),
-            "slogan": str(data.get("slogan") or "").strip(),
-            "short_description": str(data.get("short_description") or "").strip(),
-            "description": str(data.get("description") or "").strip(),
-            "rating_kp": float(data["rating_kp"]) if data.get("rating_kp") is not None else None,
-            "rating_imdb": float(data["rating_imdb"]) if data.get("rating_imdb") is not None else None,
-            "user_rating": user_rating,
-            "watch_status": watch_status,
-            "watched_at": str(data.get("watched_at") or "").strip(),
-            "user_notes": str(data.get("user_notes") or "").strip(),
-            "poster_url": str(data.get("poster_url") or "").strip(),
-            "backdrop_url": str(data.get("backdrop_url") or "").strip(),
-            "stills_json": stills_json,
-            "web_url": str(data.get("web_url") or "").strip(),
-            "cover_settings_json": cover_settings_json,
-            "cover_path": str(data.get("cover_path") or "").strip(),
-            "linked_video_id": int(data["linked_video_id"]) if data.get("linked_video_id") else None,
-        }
-
-        with self._lock:
-            conn = _connect(self.db_path)
-            try:
-                existing_id: int | None = None
-                if data.get("id"):
-                    row = conn.execute(
-                        "SELECT id, cover_path FROM films WHERE id = ?",
-                        (int(data["id"]),),
-                    ).fetchone()
-                    if row:
-                        existing_id = int(row["id"])
-                        if not fields["cover_path"] and row["cover_path"]:
-                            fields["cover_path"] = row["cover_path"]
-                if existing_id is None and kp_id is not None:
-                    row = conn.execute(
-                        "SELECT id, cover_path FROM films WHERE kinopoisk_id = ?",
-                        (kp_id,),
-                    ).fetchone()
-                    if row:
-                        existing_id = int(row["id"])
-                        if not fields["cover_path"] and row["cover_path"]:
-                            fields["cover_path"] = row["cover_path"]
-
-                if existing_id is None:
-                    cols = [*fields.keys(), "created_at", "updated_at"]
-                    placeholders = ",".join("?" for _ in cols)
-                    cur = conn.execute(
-                        f"INSERT INTO films ({', '.join(cols)}) VALUES ({placeholders})",
-                        [*fields.values(), now, now],
-                    )
-                    film_id = int(cur.lastrowid)
-                else:
-                    assignments = ", ".join(f"{k} = ?" for k in fields)
-                    conn.execute(
-                        f"UPDATE films SET {assignments}, updated_at = ? WHERE id = ?",
-                        [*fields.values(), now, existing_id],
-                    )
-                    film_id = existing_id
-                conn.commit()
-                saved = conn.execute(
-                    "SELECT * FROM films WHERE id = ?", (film_id,)
-                ).fetchone()
-                return self._deserialize_film(saved)  # type: ignore[return-value]
-            finally:
-                conn.close()
-
-    def update_film_cover_path(self, film_id: int, cover_path: str) -> bool:
-        now = utc_now_iso()
-        with self._lock:
-            conn = _connect(self.db_path)
-            try:
-                cur = conn.execute(
-                    "UPDATE films SET cover_path = ?, updated_at = ? WHERE id = ?",
-                    (cover_path, now, int(film_id)),
-                )
-                conn.commit()
-                return cur.rowcount > 0
-            finally:
-                conn.close()
-
-    def delete_film(self, film_id: int) -> bool:
-        with self._lock:
-            conn = _connect(self.db_path)
-            try:
-                cur = conn.execute("DELETE FROM films WHERE id = ?", (int(film_id),))
-                conn.commit()
-                return cur.rowcount > 0
-            finally:
-                conn.close()
-
-    def get_film_stats(self) -> dict[str, Any]:
-        with self._lock:
-            conn = _connect(self.db_path)
-            try:
-                counts = {s: 0 for s in VALID_WATCH_STATUSES}
-                for row in conn.execute(
-                    "SELECT watch_status, COUNT(*) AS cnt FROM films GROUP BY watch_status"
-                ):
-                    if row["watch_status"] in counts:
-                        counts[row["watch_status"]] = int(row["cnt"])
-                total = sum(counts.values())
-                avg_row = conn.execute(
-                    "SELECT AVG(user_rating) AS avg_score FROM films WHERE user_rating IS NOT NULL"
-                ).fetchone()
-                avg_rating = (
-                    round(float(avg_row["avg_score"]), 2)
-                    if avg_row and avg_row["avg_score"] is not None
-                    else None
-                )
-                mins_row = conn.execute(
-                    "SELECT COALESCE(SUM(duration_min), 0) AS mins FROM films WHERE watch_status = ?",
-                    (WATCH_STATUS_WATCHED,),
-                ).fetchone()
-                return {
-                    "total": total,
-                    "counts": counts,
-                    "avg_user_rating": avg_rating,
-                    "watched_minutes": int(mins_row["mins"] if mins_row else 0),
-                }
             finally:
                 conn.close()

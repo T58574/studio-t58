@@ -2,20 +2,22 @@
   const S = window.STUDIO_T58;
   if (!S) return;
 
+  const MAX_IMAGE_CACHE = 40;
+
   const TEXT = {
     en: {
       searchEmpty: "Enter a movie title to search",
       searchNoResults: "Nothing found for this query",
-      loadingFilm: "Loading film data…",
       filmLoaded: (t) => `Loaded: ${t}`,
       manualReset: "Blank cover ready",
-      savedToJournal: (t) => `Saved to journal: ${t}`,
-      deletedFromJournal: (t) => `Removed from journal: ${t}`,
       exportedOk: (name, kb, ok) =>
         `Exported ${name} (${kb} KB)${ok ? " · YT/RuTube OK" : " · >2 MB for YouTube"}`,
       openFolder: "Show in folder",
       copiedDesc: "Formatted description copied for YouTube / RuTube",
       copiedTitle: "Title copied",
+      copiedHashtags: "Hashtags copied",
+      hashtagsRegenerated: "Hashtags regenerated",
+      noHashtags: "No hashtags to copy yet",
       appliedToVideo: (name) => `Applied film metadata to ${name}`,
       noCatalogVideos: "No videos in Catalog yet",
       selectVideoFirst: "Select a video from Catalog first",
@@ -27,43 +29,28 @@
       lblRuntime: "Runtime",
       lblCast: "Cast",
       lblSynopsis: "Synopsis",
-      lblMyScore: "My score",
       lblKp: "KP",
-      lblImdb: "IMDb",
-      statusLabels: {
-        watched: "Watched",
-        planned: "Planned",
-        watching: "Watching",
-        dropped: "Dropped",
-      },
-      journalEmptyTitle: "Your screening journal is empty",
-      journalEmptySub: "Find a film in Cover Lab and click «Save to journal» to start tracking what you watched.",
-      btnOpenLab: "Open in Lab",
-      btnCopyInfo: "Copy info",
-      btnDelete: "Delete",
-      confirmDeleteFilm: (title) => `Remove «${title}» from your screening journal?`,
       hoursUnit: "h",
       minUnit: "m",
       noStills: "Backdrop frames will appear after searching a film",
       defaultTitle: "IRON MAN",
-      defaultSubtitle: "Iron Man",
-      defaultHook: "Search any movie above — poster, director, cast, ratings, and cover will generate automatically.",
+      defaultHook: "Search any movie above — poster, director, cast, ratings, hashtags, and cover will generate automatically.",
       defaultBadge: "FILM REVIEW",
       autoColorDone: "Accent extracted from poster",
     },
     ru: {
       searchEmpty: "Введи название фильма для поиска",
       searchNoResults: "По этому запросу ничего не найдено",
-      loadingFilm: "Загружаю данные фильма…",
       filmLoaded: (t) => `Загружен фильм: ${t}`,
       manualReset: "Чистый макет готов",
-      savedToJournal: (t) => `Сохранено в дневник: ${t}`,
-      deletedFromJournal: (t) => `Удалено из дневника: ${t}`,
       exportedOk: (name, kb, ok) =>
         `Сохранено: ${name} (${kb} КБ)${ok ? " · подходит для YT/RuTube" : " · тяжелее 2 МБ для YT"}`,
       openFolder: "Открыть папку",
       copiedDesc: "Готовое описание скопировано для YT / RuTube",
       copiedTitle: "Заголовок скопирован",
+      copiedHashtags: "Хештеги скопированы",
+      hashtagsRegenerated: "Хештеги обновлены",
+      noHashtags: "Сначала найди фильм или введи название",
       appliedToVideo: (name) => `Описание фильма применено к: ${name}`,
       noCatalogVideos: "В Каталоге пока нет видео",
       selectVideoFirst: "Сначала выбери видео из Каталога",
@@ -75,27 +62,12 @@
       lblRuntime: "Хронометраж",
       lblCast: "В ролях",
       lblSynopsis: "Описание",
-      lblMyScore: "Моя оценка",
       lblKp: "КП",
-      lblImdb: "IMDb",
-      statusLabels: {
-        watched: "Просмотрено",
-        planned: "В планах",
-        watching: "Смотрю",
-        dropped: "Дропнул",
-      },
-      journalEmptyTitle: "Дневник просмотров пока пуст",
-      journalEmptySub: "Найди фильм в генераторе и нажми «В дневник», чтобы вести свою личную киностудию.",
-      btnOpenLab: "В генератор",
-      btnCopyInfo: "Копировать инфо",
-      btnDelete: "Удалить",
-      confirmDeleteFilm: (title) => `Удалить «${title}» из дневника просмотров?`,
       hoursUnit: "ч",
       minUnit: "мин",
       noStills: "Кадры для фона появятся после поиска фильма",
       defaultTitle: "Железный человек",
-      defaultSubtitle: "Iron Man",
-      defaultHook: "Найди любой фильм в поиске сверху — постер, кадры, режиссёр, актёры и обложка подтянутся автоматически.",
+      defaultHook: "Найди любой фильм в поиске сверху — постер, кадры, режиссёр, актёры, хештеги и обложка подтянутся автоматически.",
       defaultBadge: "КИНООБЗОР",
       autoColorDone: "Акцентный цвет взят с постера",
     },
@@ -105,14 +77,6 @@
     const lang = S.getLang() === "en" ? "en" : "ru";
     const val = (TEXT[lang] || TEXT.ru)[key];
     return typeof val === "function" ? val(...args) : val ?? key;
-  }
-
-  function todayIso() {
-    const d = new Date();
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${y}-${m}-${day}`;
   }
 
   function formatRuntime(mins) {
@@ -131,10 +95,6 @@
   }
 
   const els = {
-    navCount: document.getElementById("studioNavCount"),
-    journalTabCount: document.getElementById("studioJournalTabCount"),
-    labSubView: document.getElementById("studioLabSubView"),
-    journalSubView: document.getElementById("studioJournalSubView"),
     searchInput: document.getElementById("studioSearchInput"),
     searchBtn: document.getElementById("studioSearchBtn"),
     searchResults: document.getElementById("studioSearchResults"),
@@ -146,7 +106,6 @@
     canvasLoading: document.getElementById("studioCanvasLoading"),
     coverOutDir: document.getElementById("studioCoverOutDir"),
     pickCoverDirBtn: document.getElementById("studioPickCoverDirBtn"),
-    saveJournalBtn: document.getElementById("studioSaveJournalBtn"),
     downloadBtn: document.getElementById("studioDownloadBtn"),
     exportBtn: document.getElementById("studioExportBtn"),
     exportResult: document.getElementById("studioExportResult"),
@@ -156,6 +115,10 @@
     copyTitleBtn: document.getElementById("studioCopyTitleBtn"),
     copyDescBtn: document.getElementById("studioCopyDescBtn"),
     kpLink: document.getElementById("studioKpLink"),
+    hashtagsInput: document.getElementById("studioHashtagsInput"),
+    includeHashtags: document.getElementById("studioIncludeHashtags"),
+    regenHashtagsBtn: document.getElementById("studioRegenHashtagsBtn"),
+    copyHashtagsBtn: document.getElementById("studioCopyHashtagsBtn"),
     targetVideoSelect: document.getElementById("studioTargetVideoSelect"),
     applyVideoBtn: document.getElementById("studioApplyVideoBtn"),
 
@@ -164,11 +127,8 @@
     badgeInput: document.getElementById("studioBadgeInput"),
     hookInput: document.getElementById("studioHookInput"),
     userRatingInput: document.getElementById("studioUserRatingInput"),
-    watchStatusSelect: document.getElementById("studioWatchStatusSelect"),
-    watchedDateInput: document.getElementById("studioWatchedDateInput"),
     yearInput: document.getElementById("studioYearInput"),
     genresInput: document.getElementById("studioGenresInput"),
-    notesInput: document.getElementById("studioNotesInput"),
     showMyScore: document.getElementById("studioShowMyScore"),
     showRatings: document.getElementById("studioShowRatings"),
     showMeta: document.getElementById("studioShowMeta"),
@@ -182,18 +142,9 @@
     stillsStrip: document.getElementById("studioStillsStrip"),
     customPosterFile: document.getElementById("studioCustomPosterFile"),
     customBackdropFile: document.getElementById("studioCustomBackdropFile"),
-
-    jStatTotal: document.getElementById("jStatTotal"),
-    jStatWatched: document.getElementById("jStatWatched"),
-    jStatAvg: document.getElementById("jStatAvg"),
-    jStatHours: document.getElementById("jStatHours"),
-    journalSortSelect: document.getElementById("journalSortSelect"),
-    journalSearchInput: document.getElementById("journalSearchInput"),
-    journalGrid: document.getElementById("journalGrid"),
   };
 
   const defaultCoverSettings = () => ({
-    preset: "cinema",
     posterSide: "left",
     resolution: "1280x720",
     exportFormat: "jpeg",
@@ -208,16 +159,9 @@
   });
 
   const studioState = {
-    subTab: "lab",
-    journalFilter: "all",
-    journalSort: "updated",
-    journalSearch: "",
-    films: [],
-    stats: { total: 0, counts: {}, avg_user_rating: null, watched_minutes: 0 },
     searchItems: [],
     lastExportPath: "",
     film: {
-      id: null,
       kinopoisk_id: null,
       title_ru: "",
       title_orig: "",
@@ -235,16 +179,16 @@
       rating_kp: null,
       rating_imdb: null,
       user_rating: null,
-      watch_status: "watched",
-      watched_at: todayIso(),
-      user_notes: "",
       poster_url: "",
       backdrop_url: "",
       stills: [],
       web_url: "",
-      cover_path: "",
-      linked_video_id: null,
+      hashtags_ru: [],
+      hashtags_en: [],
     },
+    hashtagsText: "",
+    hashtagsTouched: false,
+    includeHashtags: true,
     cover: defaultCoverSettings(),
     posterImg: null,
     backdropImg: null,
@@ -316,11 +260,6 @@
     };
   }
 
-  function rgbaStr(hex, alpha) {
-    const { r, g, b } = hexToRgb(hex);
-    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-  }
-
   function isLightColor(hex) {
     const { r, g, b } = hexToRgb(hex);
     return (r * 299 + g * 587 + b * 114) / 1000 > 152;
@@ -336,12 +275,7 @@
       octx.drawImage(img, 0, 0, off.width, off.height);
       const data = octx.getImageData(0, 0, off.width, off.height).data;
 
-      const buckets = new Array(24).fill(null).map(() => ({
-        weight: 0,
-        r: 0,
-        g: 0,
-        b: 0,
-      }));
+      const buckets = Array.from({ length: 24 }, () => ({ weight: 0, r: 0, g: 0, b: 0 }));
       for (let i = 0; i < data.length; i += 4) {
         const r = data[i];
         const g = data[i + 1];
@@ -361,10 +295,7 @@
         if (bk.weight > 0 && (!best || bk.weight > best.weight)) best = bk;
       }
       if (!best) return "#e0a44b";
-      const avgR = best.r / best.weight;
-      const avgG = best.g / best.weight;
-      const avgB = best.b / best.weight;
-      const hsl = rgbToHsl(avgR, avgG, avgB);
+      const hsl = rgbToHsl(best.r / best.weight, best.g / best.weight, best.b / best.weight);
       const tuned = hslToRgb(
         hsl.h,
         Math.max(0.55, Math.min(0.84, hsl.s)),
@@ -390,6 +321,10 @@
       const img = new Image();
       img.crossOrigin = "anonymous";
       img.onload = () => {
+        if (studioState.imageCache.size >= MAX_IMAGE_CACHE) {
+          const oldestKey = studioState.imageCache.keys().next().value;
+          if (oldestKey !== undefined) studioState.imageCache.delete(oldestKey);
+        }
         studioState.imageCache.set(proxied, img);
         resolve(img);
       };
@@ -450,9 +385,19 @@
     ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
   }
 
+  function truncateToWidth(ctx, text, maxWidth) {
+    const cleaned = String(text || "").replace(/\s+/g, " ").trim();
+    if (!cleaned || ctx.measureText(cleaned).width <= maxWidth) return cleaned;
+    let out = cleaned;
+    while (out.length > 3 && ctx.measureText(`${out}…`).width > maxWidth) {
+      out = out.slice(0, -1).trimEnd();
+    }
+    return `${out}…`;
+  }
+
   function wrapLines(ctx, text, maxWidth, maxLines) {
     const cleaned = String(text || "").replace(/\s+/g, " ").trim();
-    if (!cleaned) return [];
+    if (!cleaned || maxLines <= 0) return [];
     const words = cleaned.split(" ");
     const lines = [];
     let current = "";
@@ -462,26 +407,21 @@
       const test = current ? `${current} ${word}` : word;
       if (ctx.measureText(test).width <= maxWidth) {
         current = test;
+      } else if (current) {
+        lines.push(current);
+        current = word;
+        if (lines.length >= maxLines) break;
       } else {
-        if (current) {
-          lines.push(current);
-          current = word;
-          if (lines.length >= maxLines) break;
-        } else {
-          // Single super-long word
-          lines.push(word);
-          current = "";
-          if (lines.length >= maxLines) break;
-        }
+        lines.push(word);
+        current = "";
+        if (lines.length >= maxLines) break;
       }
     }
     if (current && lines.length < maxLines) {
       lines.push(current);
     }
 
-    // Add ellipsis if truncated
-    const joined = lines.join(" ");
-    if (joined.length < cleaned.length && lines.length > 0) {
+    if (lines.join(" ").length < cleaned.length && lines.length > 0) {
       let last = lines[lines.length - 1];
       while (last.length > 3 && ctx.measureText(`${last}…`).width > maxWidth) {
         last = last.slice(0, -1).trimEnd();
@@ -532,9 +472,9 @@
   }
 
   function drawPill(ctx, x, y, text, opts = {}) {
-    const padX = opts.padX ?? 16;
-    const height = opts.height ?? 38;
-    const font = opts.font || '700 18px "Onest", sans-serif';
+    const padX = opts.padX ?? 20;
+    const height = opts.height ?? 64;
+    const font = opts.font || '800 28px "Montserrat", "Onest", sans-serif';
     ctx.font = font;
     const tw = ctx.measureText(text).width;
     const w = tw + padX * 2;
@@ -545,7 +485,7 @@
     ctx.fillStyle = opts.bg || "rgba(255,255,255,0.1)";
     ctx.fill();
     if (opts.border) {
-      ctx.lineWidth = opts.borderWidth || 1.5;
+      ctx.lineWidth = opts.borderWidth || 2;
       ctx.strokeStyle = opts.border;
       ctx.stroke();
     }
@@ -557,79 +497,89 @@
     return w;
   }
 
-  function drawRatingRow(ctx, x, y, film, cover, opts = {}) {
-    let cursorX = x;
-    const h = opts.height ?? 44;
-    const gap = opts.gap ?? 12;
+  function drawRatingRow(ctx, x, y, maxW, film, cover) {
     const accent = cover.accentColor || "#e0a44b";
     const accentFg = isLightColor(accent) ? "#0b0b0e" : "#ffffff";
 
-    if (cover.showMyScore && film.user_rating !== null && film.user_rating !== undefined && film.user_rating !== "") {
+    const items = [];
+    if (
+      cover.showMyScore &&
+      film.user_rating !== null &&
+      film.user_rating !== undefined &&
+      film.user_rating !== ""
+    ) {
       const score = Number(film.user_rating);
       if (!Number.isNaN(score)) {
-        const scoreLabel = `★ ${score % 1 === 0 ? score.toFixed(0) : score.toFixed(1)} / 10`;
-        const w = drawPill(ctx, cursorX, y, scoreLabel, {
+        items.push({
+          text: `★ ${score % 1 === 0 ? score.toFixed(0) : score.toFixed(1)} / 10`,
           bg: accent,
           color: accentFg,
-          height: h,
-          padX: 18,
-          radius: opts.radius ?? 10,
-          font: opts.scoreFont || '800 22px "Montserrat", "Onest", sans-serif',
+          isPrimary: true,
         });
-        cursorX += w + gap;
       }
     }
-
     if (cover.showRatings) {
       if (film.rating_kp !== null && film.rating_kp !== undefined) {
-        const w = drawPill(ctx, cursorX, y, `${st("lblKp")} ${Number(film.rating_kp).toFixed(1)}`, {
-          bg: opts.darkBg || "rgba(18, 19, 24, 0.84)",
-          border: "rgba(255, 136, 48, 0.55)",
-          color: "#ffb673",
-          height: h,
-          padX: 15,
-          radius: opts.radius ?? 10,
-          font: opts.subFont || '700 19px "Onest", sans-serif',
+        items.push({
+          text: `${st("lblKp")} ${Number(film.rating_kp).toFixed(1)}`,
+          bg: "rgba(15, 16, 22, 0.9)",
+          border: "rgba(255, 136, 48, 0.72)",
+          color: "#ffbe80",
+          isPrimary: false,
         });
-        cursorX += w + gap;
       }
       if (film.rating_imdb !== null && film.rating_imdb !== undefined) {
-        const w = drawPill(ctx, cursorX, y, `IMDb ${Number(film.rating_imdb).toFixed(1)}`, {
-          bg: opts.darkBg || "rgba(18, 19, 24, 0.84)",
-          border: "rgba(245, 197, 24, 0.55)",
-          color: "#f5d76e",
-          height: h,
-          padX: 15,
-          radius: opts.radius ?? 10,
-          font: opts.subFont || '700 19px "Onest", sans-serif',
+        items.push({
+          text: `IMDb ${Number(film.rating_imdb).toFixed(1)}`,
+          bg: "rgba(15, 16, 22, 0.9)",
+          border: "rgba(245, 197, 24, 0.72)",
+          color: "#f7dc7a",
+          isPrimary: false,
         });
-        cursorX += w + gap;
       }
     }
-    return cursorX;
-  }
+    if (!items.length) return;
 
-  function drawStudioWatermark(ctx, corner = "bottom-right") {
-    ctx.save();
-    ctx.font = '700 14px "Montserrat", "Onest", sans-serif';
-    ctx.fillStyle = "rgba(255, 255, 255, 0.44)";
-    ctx.textBaseline = "bottom";
-    const label = "STUDIO-T58";
-    if (corner === "bottom-left") {
-      ctx.textAlign = "left";
-      ctx.fillText(label, 52, 694);
-    } else if (corner === "top-right") {
-      ctx.textBaseline = "top";
-      ctx.textAlign = "right";
-      ctx.fillText(label, 1236, 30);
-    } else {
-      ctx.textAlign = "right";
-      ctx.fillText(label, 1236, 694);
+    // Pick large thumbnail-legible sizing, stepping down gently only if 3 wide pills exceed maxW
+    const tiers = [
+      { height: 68, scoreSz: 32, subSz: 29, padX: 24, subPadX: 22, gap: 16 },
+      { height: 62, scoreSz: 28, subSz: 25, padX: 20, subPadX: 18, gap: 14 },
+      { height: 56, scoreSz: 24, subSz: 22, padX: 16, subPadX: 15, gap: 12 },
+    ];
+    let chosen = tiers[tiers.length - 1];
+    for (const tier of tiers) {
+      let total = 0;
+      items.forEach((it, idx) => {
+        const sz = it.isPrimary ? tier.scoreSz : tier.subSz;
+        const px = it.isPrimary ? tier.padX : tier.subPadX;
+        ctx.font = `800 ${sz}px "Montserrat", "Onest", sans-serif`;
+        total += ctx.measureText(it.text).width + px * 2 + (idx > 0 ? tier.gap : 0);
+      });
+      if (total <= maxW) {
+        chosen = tier;
+        break;
+      }
     }
-    ctx.restore();
+
+    let cursorX = x;
+    for (const it of items) {
+      const sz = it.isPrimary ? chosen.scoreSz : chosen.subSz;
+      const px = it.isPrimary ? chosen.padX : chosen.subPadX;
+      const w = drawPill(ctx, cursorX, y, it.text, {
+        bg: it.bg,
+        border: it.border,
+        borderWidth: 2,
+        color: it.color,
+        height: chosen.height,
+        padX: px,
+        radius: 10,
+        font: `800 ${sz}px "Montserrat", "Onest", sans-serif`,
+      });
+      cursorX += w + chosen.gap;
+    }
   }
 
-  function drawGrainOverlay(ctx, alpha = 0.032) {
+  function drawGrainOverlay(ctx, alpha = 0.026) {
     ctx.save();
     ctx.globalAlpha = alpha;
     const pat = ctx.createPattern(getGrainCanvas(), "repeat");
@@ -644,236 +594,20 @@
     const bits = [];
     if (film.year) bits.push(String(film.year));
     if (film.genres) {
-      const g = film.genres.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 3).join(", ");
+      const g = film.genres
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 3)
+        .join(", ");
       if (g) bits.push(g);
     }
     if (film.duration_min) bits.push(formatRuntime(film.duration_min));
     return bits.join("  •  ");
   }
 
-  function drawFramedPoster(ctx, img, x, y, w, h, opts = {}) {
-    const r = opts.radius ?? 16;
-    ctx.save();
-    if (opts.angle) {
-      ctx.translate(x + w / 2, y + h / 2);
-      ctx.rotate(opts.angle);
-      ctx.translate(-(x + w / 2), -(y + h / 2));
-    }
-
-    // Deep ambient shadow
-    ctx.shadowColor = "rgba(0, 0, 0, 0.72)";
-    ctx.shadowBlur = opts.shadowBlur ?? 44;
-    ctx.shadowOffsetX = opts.shadowX ?? 0;
-    ctx.shadowOffsetY = opts.shadowY ?? 22;
-    roundedRectPath(ctx, x, y, w, h, r);
-    ctx.fillStyle = "#141418";
-    ctx.fill();
-    ctx.shadowColor = "transparent";
-
-    // Clipped image
-    ctx.save();
-    roundedRectPath(ctx, x, y, w, h, r);
-    ctx.clip();
-    if (img) {
-      drawCoverImage(ctx, img, x, y, w, h, 0.25);
-    } else {
-      const g = ctx.createLinearGradient(x, y, x + w, y + h);
-      g.addColorStop(0, "#1c1e26");
-      g.addColorStop(1, "#101116");
-      ctx.fillStyle = g;
-      ctx.fillRect(x, y, w, h);
-      ctx.fillStyle = "rgba(255,255,255,0.16)";
-      ctx.font = '700 22px "Montserrat", sans-serif';
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText("POSTER", x + w / 2, y + h / 2);
-    }
-    // Subtle top specular highlight
-    const gloss = ctx.createLinearGradient(x, y, x, y + h * 0.35);
-    gloss.addColorStop(0, "rgba(255,255,255,0.14)");
-    gloss.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.fillStyle = gloss;
-    ctx.fillRect(x, y, w, h * 0.35);
-    ctx.restore();
-
-    // Crisp rim border
-    roundedRectPath(ctx, x, y, w, h, r);
-    ctx.lineWidth = opts.borderWidth ?? 2;
-    ctx.strokeStyle = opts.borderColor || "rgba(255, 255, 255, 0.22)";
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // --- Preset 1: CINEMA ---
-  function drawPresetCinema(ctx, film, cover, posterImg, bgImg) {
-    const accent = cover.accentColor || "#e0a44b";
-    const dim = (cover.backdropDim ?? 68) / 100;
-    const side = cover.posterSide || "left";
-    const scale = (cover.titleScale ?? 100) / 100;
-
-    // Base fill
-    ctx.fillStyle = "#08090c";
-    ctx.fillRect(0, 0, 1280, 720);
-
-    // Blurred full-bleed backdrop
-    const backdropSource = bgImg || posterImg;
-    if (backdropSource) {
-      ctx.save();
-      ctx.filter = side === "none" ? "brightness(0.86) contrast(1.06)" : "blur(7px) saturate(1.15)";
-      drawCoverImage(ctx, backdropSource, -24, -24, 1328, 768, 0.35);
-      ctx.restore();
-    }
-
-    // Directional scrim so text always pops
-    const scrim =
-      side === "right"
-        ? ctx.createLinearGradient(0, 0, 1280, 0)
-        : side === "left"
-        ? ctx.createLinearGradient(1280, 0, 0, 0)
-        : ctx.createLinearGradient(0, 720, 0, 0);
-
-    if (side === "none") {
-      scrim.addColorStop(0, `rgba(7, 8, 11, ${Math.min(0.96, dim + 0.24)})`);
-      scrim.addColorStop(0.55, `rgba(7, 8, 11, ${Math.min(0.82, dim)})`);
-      scrim.addColorStop(1, `rgba(7, 8, 11, ${Math.max(0.22, dim - 0.32)})`);
-    } else {
-      scrim.addColorStop(0, `rgba(8, 9, 13, ${Math.min(0.97, dim + 0.24)})`);
-      scrim.addColorStop(0.62, `rgba(8, 9, 13, ${Math.min(0.9, dim + 0.08)})`);
-      scrim.addColorStop(1, `rgba(8, 9, 13, ${Math.max(0.28, dim - 0.26)})`);
-    }
-    ctx.fillStyle = scrim;
-    ctx.fillRect(0, 0, 1280, 720);
-
-    // Subtle accent radial wash behind poster
-    const glowX = side === "right" ? 1020 : side === "left" ? 260 : 280;
-    const glow = ctx.createRadialGradient(glowX, 360, 20, glowX, 360, 440);
-    glow.addColorStop(0, rgbaStr(accent, 0.28));
-    glow.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, 1280, 720);
-
-    // Poster placement
-    let textX = 76;
-    let textW = 720;
-    if (side === "left") {
-      drawFramedPoster(ctx, posterImg, 72, 86, 366, 548, {
-        radius: 16,
-        borderColor: rgbaStr(accent, 0.45),
-        borderWidth: 2,
-      });
-      textX = 492;
-      textW = 720;
-    } else if (side === "right") {
-      drawFramedPoster(ctx, posterImg, 842, 86, 366, 548, {
-        radius: 16,
-        borderColor: rgbaStr(accent, 0.45),
-        borderWidth: 2,
-      });
-      textX = 72;
-      textW = 720;
-    } else {
-      textX = 76;
-      textW = 940;
-    }
-
-    // Text column vertical flow
-    let y = side === "none" ? 228 : 106;
-
-    // Top badge
-    const badge = (cover.topBadge || "").trim();
-    if (badge) {
-      drawPill(ctx, textX, y, badge.toUpperCase(), {
-        bg: rgbaStr(accent, 0.18),
-        border: rgbaStr(accent, 0.6),
-        color: "#ffffff",
-        height: 34,
-        padX: 15,
-        radius: 8,
-        font: '700 14px "Montserrat", "Onest", sans-serif',
-      });
-      y += 54;
-    }
-
-    // Title
-    const title = (film.title_ru || "").trim() || st("defaultTitle");
-    const fitted = fitTitleLines(
-      ctx,
-      title,
-      textW,
-      3,
-      Math.round(72 * scale),
-      Math.round(36 * scale),
-      (sz) => `800 ${sz}px "Montserrat", "Onest", sans-serif`
-    );
-    ctx.save();
-    ctx.font = `800 ${fitted.size}px "Montserrat", "Onest", sans-serif`;
-    ctx.fillStyle = "#ffffff";
-    ctx.textBaseline = "top";
-    ctx.textAlign = "left";
-    ctx.shadowColor = "rgba(0,0,0,0.55)";
-    ctx.shadowBlur = 18;
-    ctx.shadowOffsetY = 6;
-    const lineH = Math.round(fitted.size * 1.09);
-    for (const ln of fitted.lines) {
-      ctx.fillText(ln, textX, y);
-      y += lineH;
-    }
-    ctx.restore();
-    y += 10;
-
-    // Subtitle (original title)
-    const subtitle = (film.title_orig || "").trim();
-    if (subtitle && subtitle.toLowerCase() !== title.toLowerCase()) {
-      ctx.font = '600 22px "Onest", sans-serif';
-      ctx.fillStyle = "rgba(255,255,255,0.68)";
-      ctx.textBaseline = "top";
-      ctx.fillText(subtitle.slice(0, 62), textX, y);
-      y += 34;
-    }
-
-    // Meta line (year • genres • runtime)
-    if (cover.showMeta) {
-      const meta = buildMetaLine(film);
-      if (meta) {
-        ctx.font = '600 19px "Onest", sans-serif';
-        ctx.fillStyle = accent;
-        ctx.textBaseline = "top";
-        ctx.fillText(meta, textX, y);
-        y += 34;
-      }
-    }
-
-    // Accent hairline divider
-    ctx.fillStyle = rgbaStr(accent, 0.72);
-    ctx.fillRect(textX, y + 2, 76, 3);
-    y += 22;
-
-    // Hook / short description (clamped so it never collides with bottom ratings)
-    const hook = (film.short_description || film.slogan || "").trim() || st("defaultHook");
-    const availCinema = 574 - y;
-    const maxHookLines = Math.max(0, Math.min(side === "none" ? 2 : 3, Math.floor(availCinema / 30)));
-    if (hook && maxHookLines > 0) {
-      ctx.font = '400 21px "Onest", sans-serif';
-      ctx.fillStyle = "rgba(240, 242, 247, 0.84)";
-      ctx.textBaseline = "top";
-      const hookLines = wrapLines(ctx, hook, textW - 10, maxHookLines);
-      for (const hl of hookLines) {
-        ctx.fillText(hl, textX, y);
-        y += 30;
-      }
-    }
-
-    // Ratings anchored cleanly near bottom
-    drawRatingRow(ctx, textX, 588, film, cover, { height: 46 });
-
-    if (cover.showBrand) {
-      drawStudioWatermark(ctx, side === "right" ? "top-right" : "bottom-right");
-    }
-    drawGrainOverlay(ctx, 0.03);
-  }
-
-  // --- Preset 2: EDITORIAL (Swiss Split) ---
-  function drawPresetEditorial(ctx, film, cover, posterImg, bgImg) {
+  // --- Editorial ("Журнал") Cover Renderer (1280x720 normalized space) ---
+  function drawEditorialCover(ctx, film, cover, posterImg, bgImg) {
     const accent = cover.accentColor || "#e0a44b";
     const dim = (cover.backdropDim ?? 68) / 100;
     const side = cover.posterSide || "left";
@@ -887,17 +621,17 @@
     ctx.fillStyle = `rgb(${bgR}, ${bgG}, ${bgB})`;
     ctx.fillRect(0, 0, 1280, 720);
 
-    // Subtle texture still on the text panel at very low opacity
+    // Subtle texture still on the text panel at controlled opacity
     if (bgImg) {
       ctx.save();
-      ctx.globalAlpha = Math.max(0.04, (1 - dim) * 0.35);
+      ctx.globalAlpha = Math.max(0.04, (1 - dim) * 0.34);
       drawCoverImage(ctx, bgImg, 0, 0, 1280, 720, 0.4);
       ctx.restore();
     }
 
-    const panelW = 472;
-    let textX = 72;
-    let textW = 684;
+    const panelW = 468;
+    let textX = 64;
+    let textW = 700;
 
     if (side === "left") {
       if (posterImg) {
@@ -908,11 +642,10 @@
         drawCoverImage(ctx, posterImg, 0, 0, panelW, 720, 0.22);
         ctx.restore();
       }
-      // Subtle edge fade into accent bar
       ctx.fillStyle = accent;
-      ctx.fillRect(panelW, 0, 4, 720);
-      textX = panelW + 58;
-      textW = 1280 - textX - 58;
+      ctx.fillRect(panelW, 0, 5, 720);
+      textX = panelW + 52;
+      textW = 1280 - textX - 48;
     } else if (side === "right") {
       const px = 1280 - panelW;
       if (posterImg) {
@@ -924,431 +657,130 @@
         ctx.restore();
       }
       ctx.fillStyle = accent;
-      ctx.fillRect(px - 4, 0, 4, 720);
-      textX = 64;
-      textW = px - 122;
+      ctx.fillRect(px - 5, 0, 5, 720);
+      textX = 52;
+      textW = px - 104;
     } else {
-      // Full-bleed editorial
       if (bgImg || posterImg) {
         ctx.save();
-        ctx.globalAlpha = Math.max(0.18, 1 - dim * 0.72);
+        ctx.globalAlpha = Math.max(0.2, 1 - dim * 0.7);
         drawCoverImage(ctx, bgImg || posterImg, 0, 0, 1280, 720, 0.3);
         ctx.restore();
       }
       const grad = ctx.createLinearGradient(0, 0, 1280, 0);
       grad.addColorStop(0, `rgba(${bgR},${bgG},${bgB},0.94)`);
-      grad.addColorStop(0.75, `rgba(${bgR},${bgG},${bgB},0.65)`);
-      grad.addColorStop(1, `rgba(${bgR},${bgG},${bgB},0.35)`);
+      grad.addColorStop(0.75, `rgba(${bgR},${bgG},${bgB},0.68)`);
+      grad.addColorStop(1, `rgba(${bgR},${bgG},${bgB},0.36)`);
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 1280, 720);
       ctx.fillStyle = accent;
       ctx.fillRect(0, 0, 10, 720);
-      textX = 78;
-      textW = 860;
+      textX = 72;
+      textW = 920;
     }
 
-    let y = 64;
+    let y = 44;
 
     // Top row: badge + studio mark
     const badge = (cover.topBadge || "").trim();
     if (badge) {
-      ctx.font = '700 15px "Montserrat", "Onest", sans-serif';
+      ctx.font = '800 19px "Montserrat", "Onest", sans-serif';
       ctx.fillStyle = accent;
       ctx.textBaseline = "top";
       ctx.textAlign = "left";
       ctx.fillText(badge.toUpperCase(), textX, y);
     }
     if (cover.showBrand) {
-      ctx.font = '700 14px "Montserrat", "Onest", sans-serif';
-      ctx.fillStyle = "rgba(255,255,255,0.38)";
+      ctx.font = '700 16px "Montserrat", "Onest", sans-serif';
+      ctx.fillStyle = "rgba(255,255,255,0.42)";
       ctx.textBaseline = "top";
       ctx.textAlign = "right";
-      ctx.fillText("STUDIO-T58", textX + textW, y);
+      ctx.fillText("STUDIO-T58", textX + textW, y + 2);
       ctx.textAlign = "left";
     }
-    y += 42;
+    y += 38;
 
     // Top hairline
-    ctx.fillStyle = "rgba(255,255,255,0.14)";
-    ctx.fillRect(textX, y, textW, 1);
-    y += 28;
+    ctx.fillStyle = "rgba(255,255,255,0.16)";
+    ctx.fillRect(textX, y, textW, 1.5);
+    y += 22;
 
-    // Oversized editorial headline
+    // Bold editorial headline
     const title = (film.title_ru || "").trim() || st("defaultTitle");
     const fitted = fitTitleLines(
       ctx,
       title,
       textW,
       3,
-      Math.round(70 * scale),
-      Math.round(36 * scale),
+      Math.round(74 * scale),
+      Math.round(40 * scale),
       (sz) => `900 ${sz}px "Montserrat", "Onest", sans-serif`
     );
     ctx.font = `900 ${fitted.size}px "Montserrat", "Onest", sans-serif`;
     ctx.fillStyle = "#f8f8fa";
     ctx.textBaseline = "top";
-    const lineH = Math.round(fitted.size * 1.07);
+    ctx.textAlign = "left";
+    const lineH = Math.round(fitted.size * 1.06);
     for (const ln of fitted.lines) {
       ctx.fillText(ln, textX, y);
       y += lineH;
     }
-    y += 10;
+    y += 8;
 
     // Original subtitle
     const subtitle = (film.title_orig || "").trim();
     if (subtitle && subtitle.toLowerCase() !== title.toLowerCase()) {
-      ctx.font = '500 20px "Onest", sans-serif';
-      ctx.fillStyle = "rgba(255,255,255,0.52)";
-      ctx.fillText(subtitle.slice(0, 58), textX, y);
-      y += 32;
+      ctx.font = '600 24px "Onest", sans-serif';
+      ctx.fillStyle = "rgba(255,255,255,0.68)";
+      ctx.fillText(truncateToWidth(ctx, subtitle, textW), textX, y);
+      y += 34;
     }
 
-    // Metadata specs
+    // Metadata specs (year • genres • runtime + director)
     if (cover.showMeta) {
       const meta = buildMetaLine(film);
       if (meta) {
-        ctx.font = '600 18px "Onest", sans-serif';
-        ctx.fillStyle = "rgba(255,255,255,0.82)";
-        ctx.fillText(meta, textX, y);
-        y += 28;
+        ctx.font = '700 23px "Onest", sans-serif';
+        ctx.fillStyle = "rgba(255,255,255,0.92)";
+        ctx.fillText(truncateToWidth(ctx, meta, textW), textX, y);
+        y += 33;
       }
       if (film.directors) {
-        ctx.font = '500 17px "Onest", sans-serif';
-        ctx.fillStyle = "rgba(255,255,255,0.54)";
-        ctx.fillText(`${st("lblDirector")}: ${film.directors}`, textX, y);
-        y += 28;
+        ctx.font = '600 21px "Onest", sans-serif';
+        ctx.fillStyle = "rgba(255,255,255,0.72)";
+        ctx.fillText(truncateToWidth(ctx, `${st("lblDirector")}: ${film.directors}`, textW), textX, y);
+        y += 31;
       }
     }
 
-    y += 12;
+    // Large, thumbnail-readable short description / hook
+    const ruleY = 576;
     const hook = (film.short_description || film.slogan || "").trim() || st("defaultHook");
-    const maxEdHook = Math.max(0, Math.min(3, Math.floor((552 - y) / 29)));
-    if (hook && maxEdHook > 0) {
-      ctx.font = '400 20px "Onest", sans-serif';
-      ctx.fillStyle = "rgba(235,237,242,0.82)";
-      const hookLines = wrapLines(ctx, hook, textW, maxEdHook);
+    const availH = ruleY - 18 - (y + 14);
+    if (hook && availH >= 34) {
+      y += 14;
+      // Use 27px by default for crisp readability on YT/RuTube feeds; step down only if space is tight
+      let hookFont = 27;
+      let hookLineH = 36;
+      if (availH < 108) {
+        hookFont = 24;
+        hookLineH = 32;
+      }
+      const maxHookLines = Math.max(1, Math.min(4, Math.floor(availH / hookLineH)));
+      ctx.font = `500 ${hookFont}px "Onest", sans-serif`;
+      ctx.fillStyle = "#eef0f5";
+      const hookLines = wrapLines(ctx, hook, textW, maxHookLines);
       for (const hl of hookLines) {
         ctx.fillText(hl, textX, y);
-        y += 29;
+        y += hookLineH;
       }
     }
 
-    // Bottom editorial baseline rule + ratings
-    ctx.fillStyle = "rgba(255,255,255,0.14)";
-    ctx.fillRect(textX, 566, textW, 1);
-    drawRatingRow(ctx, textX, 592, film, cover, { height: 50, radius: 6 });
-    drawGrainOverlay(ctx, 0.028);
-  }
-
-  // --- Preset 3: COLLECTOR CARD ---
-  function drawPresetCard(ctx, film, cover, posterImg, bgImg) {
-    const accent = cover.accentColor || "#e0a44b";
-    const dim = (cover.backdropDim ?? 68) / 100;
-    const side = cover.posterSide || "left";
-    const scale = (cover.titleScale ?? 100) / 100;
-
-    ctx.fillStyle = "#090a0e";
-    ctx.fillRect(0, 0, 1280, 720);
-
-    const bgSrc = bgImg || posterImg;
-    if (bgSrc) {
-      ctx.save();
-      ctx.filter = "blur(14px) saturate(1.25)";
-      drawCoverImage(ctx, bgSrc, -40, -40, 1360, 800, 0.35);
-      ctx.restore();
-    }
-
-    // Atmospheric vignette
-    ctx.fillStyle = `rgba(8, 9, 13, ${Math.min(0.92, dim + 0.06)})`;
-    ctx.fillRect(0, 0, 1280, 720);
-
-    const bloom = ctx.createRadialGradient(640, 360, 80, 640, 360, 680);
-    bloom.addColorStop(0, rgbaStr(accent, 0.24));
-    bloom.addColorStop(1, "rgba(0,0,0,0.45)");
-    ctx.fillStyle = bloom;
-    ctx.fillRect(0, 0, 1280, 720);
-
-    let cardX = 486;
-    let cardW = 732;
-    const cardY = 82;
-    const cardH = 556;
-
-    if (side === "left") {
-      drawFramedPoster(ctx, posterImg, 78, 90, 356, 534, {
-        radius: 18,
-        angle: -0.025,
-        borderColor: "rgba(255,255,255,0.34)",
-        borderWidth: 2,
-      });
-      cardX = 486;
-      cardW = 724;
-    } else if (side === "right") {
-      drawFramedPoster(ctx, posterImg, 846, 90, 356, 534, {
-        radius: 18,
-        angle: 0.025,
-        borderColor: "rgba(255,255,255,0.34)",
-        borderWidth: 2,
-      });
-      cardX = 70;
-      cardW = 724;
-    } else {
-      cardX = 96;
-      cardW = 1088;
-    }
-
-    // Frosted dark glass slab
-    ctx.save();
-    roundedRectPath(ctx, cardX, cardY, cardW, cardH, 22);
-    ctx.fillStyle = "rgba(13, 14, 19, 0.84)";
-    ctx.fill();
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
-    ctx.stroke();
-
-    // Accent top bar clipped to card
-    ctx.save();
-    roundedRectPath(ctx, cardX, cardY, cardW, cardH, 22);
-    ctx.clip();
-    ctx.fillStyle = accent;
-    ctx.fillRect(cardX, cardY, cardW, 5);
-    ctx.restore();
-    ctx.restore();
-
-    const innerX = cardX + 44;
-    const innerW = cardW - 88;
-    let y = cardY + 42;
-
-    const badge = (cover.topBadge || "").trim();
-    if (badge) {
-      drawPill(ctx, innerX, y, badge.toUpperCase(), {
-        bg: rgbaStr(accent, 0.16),
-        border: rgbaStr(accent, 0.5),
-        color: accent,
-        height: 32,
-        padX: 14,
-        radius: 999,
-        font: '700 13px "Montserrat", "Onest", sans-serif',
-      });
-      y += 48;
-    }
-
-    const title = (film.title_ru || "").trim() || st("defaultTitle");
-    const fitted = fitTitleLines(
-      ctx,
-      title,
-      innerW,
-      3,
-      Math.round(62 * scale),
-      Math.round(34 * scale),
-      (sz) => `800 ${sz}px "Montserrat", "Onest", sans-serif`
-    );
-    ctx.font = `800 ${fitted.size}px "Montserrat", "Onest", sans-serif`;
-    ctx.fillStyle = "#ffffff";
-    ctx.textBaseline = "top";
-    for (const ln of fitted.lines) {
-      ctx.fillText(ln, innerX, y);
-      y += Math.round(fitted.size * 1.1);
-    }
-    y += 10;
-
-    if (cover.showMeta) {
-      const meta = buildMetaLine(film);
-      if (meta) {
-        ctx.font = '600 18px "Onest", sans-serif';
-        ctx.fillStyle = "rgba(255,255,255,0.68)";
-        ctx.fillText(meta, innerX, y);
-        y += 32;
-      }
-    }
-
-    const hook = (film.short_description || film.slogan || "").trim() || st("defaultHook");
-    const maxCardHook = Math.max(0, Math.min(3, Math.floor((cardY + cardH - 102 - y) / 29)));
-    if (hook && maxCardHook > 0) {
-      ctx.font = '400 20px "Onest", sans-serif';
-      ctx.fillStyle = "rgba(232,234,240,0.86)";
-      const hookLines = wrapLines(ctx, hook, innerW, maxCardHook);
-      for (const hl of hookLines) {
-        ctx.fillText(hl, innerX, y);
-        y += 29;
-      }
-    }
-
-    // Bottom score strip inside card
-    drawRatingRow(ctx, innerX, cardY + cardH - 86, film, cover, { height: 46, radius: 12 });
-
-    if (cover.showBrand) {
-      ctx.save();
-      ctx.font = '700 13px "Montserrat", "Onest", sans-serif';
-      ctx.fillStyle = "rgba(255,255,255,0.34)";
-      ctx.textBaseline = "bottom";
-      ctx.textAlign = "right";
-      ctx.fillText("STUDIO-T58", cardX + cardW - 36, cardY + cardH - 36);
-      ctx.restore();
-    }
-    drawGrainOverlay(ctx, 0.03);
-  }
-
-  // --- Preset 4: BOLD YT / RUTUBE ---
-  function drawPresetYtBold(ctx, film, cover, posterImg, bgImg) {
-    const accent = cover.accentColor || "#e0a44b";
-    const accentFg = isLightColor(accent) ? "#0b0b0e" : "#ffffff";
-    const dim = (cover.backdropDim ?? 68) / 100;
-    const side = cover.posterSide || "left";
-    const scale = (cover.titleScale ?? 100) / 100;
-
-    ctx.fillStyle = "#08080b";
-    ctx.fillRect(0, 0, 1280, 720);
-
-    const bgSrc = bgImg || posterImg;
-    if (bgSrc) {
-      ctx.save();
-      ctx.filter = "contrast(1.16) saturate(1.22)";
-      drawCoverImage(ctx, bgSrc, 0, 0, 1280, 720, 0.32);
-      ctx.restore();
-    }
-
-    // High-contrast scrim
-    ctx.fillStyle = `rgba(7, 8, 12, ${Math.min(0.9, Math.max(0.45, dim))})`;
-    ctx.fillRect(0, 0, 1280, 720);
-
-    // Bold diagonal accent geometry
-    ctx.save();
-    ctx.fillStyle = rgbaStr(accent, 0.22);
-    ctx.beginPath();
-    if (side === "right") {
-      ctx.moveTo(760, 0);
-      ctx.lineTo(1280, 0);
-      ctx.lineTo(1280, 720);
-      ctx.lineTo(650, 720);
-    } else {
-      ctx.moveTo(0, 0);
-      ctx.lineTo(540, 0);
-      ctx.lineTo(430, 720);
-      ctx.lineTo(0, 720);
-    }
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-
-    // Accent outer frame bar at bottom
-    ctx.fillStyle = accent;
-    ctx.fillRect(0, 708, 1280, 12);
-
-    let textX = 64;
-    let textW = 736;
-    if (side === "left") {
-      drawFramedPoster(ctx, posterImg, 54, 62, 392, 588, {
-        radius: 14,
-        borderColor: accent,
-        borderWidth: 4,
-      });
-      textX = 490;
-      textW = 736;
-    } else if (side === "right") {
-      drawFramedPoster(ctx, posterImg, 834, 62, 392, 588, {
-        radius: 14,
-        borderColor: accent,
-        borderWidth: 4,
-      });
-      textX = 58;
-      textW = 736;
-    } else {
-      textX = 68;
-      textW = 1040;
-    }
-
-    let y = 76;
-
-    // High-contrast top ribbon badge
-    const badge = (cover.topBadge || "").trim();
-    if (badge) {
-      drawPill(ctx, textX, y, badge.toUpperCase(), {
-        bg: accent,
-        color: accentFg,
-        height: 40,
-        padX: 18,
-        radius: 6,
-        font: '800 18px "Oswald", "Montserrat", sans-serif',
-      });
-      y += 58;
-    }
-
-    // Impact condensed uppercase headline
-    const title = ((film.title_ru || "").trim() || st("defaultTitle")).toUpperCase();
-    const fitted = fitTitleLines(
-      ctx,
-      title,
-      textW,
-      3,
-      Math.round(98 * scale),
-      Math.round(48 * scale),
-      (sz) => `700 ${sz}px "Oswald", "Montserrat", sans-serif`
-    );
-    ctx.save();
-    ctx.font = `700 ${fitted.size}px "Oswald", "Montserrat", sans-serif`;
-    ctx.textBaseline = "top";
-    ctx.textAlign = "left";
-    ctx.lineJoin = "round";
-    ctx.lineWidth = 10;
-    ctx.strokeStyle = "rgba(6, 7, 10, 0.92)";
-    ctx.fillStyle = "#ffffff";
-    ctx.shadowColor = "rgba(0,0,0,0.75)";
-    ctx.shadowBlur = 18;
-    ctx.shadowOffsetY = 8;
-    const lineH = Math.round(fitted.size * 1.04);
-    for (const ln of fitted.lines) {
-      ctx.strokeText(ln, textX, y);
-      ctx.fillText(ln, textX, y);
-      y += lineH;
-    }
-    ctx.restore();
-    y += 14;
-
-    if (cover.showMeta) {
-      const meta = buildMetaLine(film);
-      if (meta) {
-        ctx.font = '700 22px "Onest", sans-serif';
-        ctx.fillStyle = accent;
-        ctx.textBaseline = "top";
-        ctx.fillText(meta, textX, y);
-        y += 38;
-      }
-    }
-
-    const hook = (film.short_description || film.slogan || "").trim();
-    const maxYtHook = Math.max(0, Math.min(2, Math.floor((562 - y - 22) / 32)));
-    if (hook && maxYtHook > 0) {
-      ctx.font = '600 22px "Onest", sans-serif';
-      const hookLines = wrapLines(ctx, hook, textW - 28, maxYtHook);
-      if (hookLines.length) {
-        const boxH = hookLines.length * 32 + 22;
-        ctx.save();
-        roundedRectPath(ctx, textX, y, Math.min(textW, 700), boxH, 10);
-        ctx.fillStyle = "rgba(10, 11, 15, 0.76)";
-        ctx.fill();
-        ctx.fillStyle = accent;
-        ctx.fillRect(textX, y, 5, boxH);
-        ctx.fillStyle = "#f4f4f6";
-        ctx.textBaseline = "top";
-        hookLines.forEach((hl, idx) => {
-          ctx.fillText(hl, textX + 20, y + 12 + idx * 32);
-        });
-        ctx.restore();
-      }
-    }
-
-    // Extra bold score stamp at bottom
-    drawRatingRow(ctx, textX, 578, film, cover, {
-      height: 58,
-      radius: 8,
-      scoreFont: '700 30px "Oswald", "Montserrat", sans-serif',
-      subFont: '700 22px "Oswald", "Onest", sans-serif',
-    });
-
-    if (cover.showBrand) {
-      drawStudioWatermark(ctx, side === "right" ? "top-right" : "bottom-right");
-    }
-    drawGrainOverlay(ctx, 0.025);
+    // Bottom editorial baseline rule + oversized rating badges
+    ctx.fillStyle = "rgba(255,255,255,0.16)";
+    ctx.fillRect(textX, ruleY, textW, 1.5);
+    drawRatingRow(ctx, textX, ruleY + 24, textW, film, cover);
+    drawGrainOverlay(ctx, 0.026);
   }
 
   function renderCanvasNow() {
@@ -1363,17 +795,7 @@
     const ctx = canvas.getContext("2d");
     ctx.save();
     ctx.scale(canvas.width / 1280, canvas.height / 720);
-
-    const preset = studioState.cover.preset || "cinema";
-    if (preset === "editorial") {
-      drawPresetEditorial(ctx, studioState.film, studioState.cover, studioState.posterImg, studioState.backdropImg);
-    } else if (preset === "poster_card") {
-      drawPresetCard(ctx, studioState.film, studioState.cover, studioState.posterImg, studioState.backdropImg);
-    } else if (preset === "yt_bold") {
-      drawPresetYtBold(ctx, studioState.film, studioState.cover, studioState.posterImg, studioState.backdropImg);
-    } else {
-      drawPresetCinema(ctx, studioState.film, studioState.cover, studioState.posterImg, studioState.backdropImg);
-    }
+    drawEditorialCover(ctx, studioState.film, studioState.cover, studioState.posterImg, studioState.backdropImg);
     ctx.restore();
   }
 
@@ -1383,7 +805,111 @@
     requestAnimationFrame(renderCanvasNow);
   }
 
-  // --- Film Info Formatting (client-side live sync) ---
+  // --- Hashtag & Description Formatting ---
+
+  function toHashtagToken(raw, camel = true) {
+    const words = String(raw || "").match(/[0-9A-Za-zА-Яа-яЁё]+/g);
+    if (!words || !words.length) return "";
+    const joined =
+      camel && words.length > 1
+        ? words.map((w) => w.slice(0, 1).toUpperCase() + w.slice(1)).join("")
+        : words.join("");
+    return joined.slice(0, 42);
+  }
+
+  function generateClientHashtags(film, lang = S.getLang()) {
+    const isRu = lang !== "en";
+    const tags = [];
+    const seen = new Set();
+
+    const add = (raw, { camel = true, lower = false } = {}) => {
+      let tok = toHashtagToken(raw, camel);
+      if (!tok || tok.length < 2) return;
+      if (lower) tok = tok.toLowerCase();
+      const key = tok.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      tags.push(`#${tok}`);
+    };
+
+    const titleRu = (film.title_ru || "").trim();
+    const titleOrig = (film.title_orig || "").trim();
+    const isSeries = String(film.film_type || "FILM").toUpperCase().includes("SERIES");
+
+    if (titleRu) {
+      add(titleRu, { camel: true });
+      const baseRu = titleRu.split(/[:\-—]|(?:\s+\d+$)/)[0].trim();
+      if (baseRu && baseRu.toLowerCase() !== titleRu.toLowerCase() && baseRu.length >= 3) {
+        add(baseRu, { camel: true });
+      }
+    }
+    if (titleOrig && titleOrig.toLowerCase() !== titleRu.toLowerCase()) {
+      add(titleOrig, { camel: true });
+      const baseOrig = titleOrig.split(/[:\-—]|(?:\s+\d+$)/)[0].trim();
+      if (baseOrig && baseOrig.toLowerCase() !== titleOrig.toLowerCase() && baseOrig.length >= 3) {
+        add(baseOrig, { camel: true });
+      }
+    }
+
+    if (film.year) {
+      add(isRu ? `фильм${film.year}` : `movie${film.year}`, { camel: false, lower: true });
+    }
+
+    if (film.genres) {
+      film.genres
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 3)
+        .forEach((g) => add(g, { camel: false, lower: true }));
+    }
+
+    if (film.directors) {
+      const firstDir = film.directors.split(",")[0]?.trim();
+      if (firstDir) add(firstDir, { camel: true });
+    }
+
+    if (film.actors) {
+      film.actors
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 3)
+        .forEach((a) => add(a, { camel: true }));
+    }
+
+    const baseTags = isRu
+      ? isSeries
+        ? ["сериал", "кино", "обзорсериала", "чтопосмотреть"]
+        : ["кино", "фильм", "обзорфильма", "чтопосмотреть"]
+      : isSeries
+      ? ["series", "tvshow", "review", "whattowatch"]
+      : ["movies", "cinema", "moviereview", "film"];
+
+    for (const bt of baseTags) {
+      if (tags.length >= 15) break;
+      add(bt, { camel: false, lower: true });
+    }
+
+    return tags.slice(0, 15);
+  }
+
+  function refreshAutoHashtags(force = false) {
+    if (studioState.hashtagsTouched && !force) return;
+    const isRu = S.getLang() !== "en";
+    const f = studioState.film;
+    const hasFilm = Boolean(f.title_ru || f.title_orig || f.genres || f.directors);
+    if (!hasFilm) {
+      studioState.hashtagsText = "";
+      els.hashtagsInput.value = "";
+      return;
+    }
+    const preset = isRu ? f.hashtags_ru : f.hashtags_en;
+    const list =
+      !force && Array.isArray(preset) && preset.length ? preset : generateClientHashtags(f, isRu ? "ru" : "en");
+    studioState.hashtagsText = list.join(" ");
+    els.hashtagsInput.value = studioState.hashtagsText;
+  }
 
   function buildClientFormattedDescription(film) {
     const isRu = S.getLang() !== "en";
@@ -1399,41 +925,36 @@
       if (val && String(val).trim()) lines.push(`${label}: ${String(val).trim()}`);
     };
 
-    if (isRu) {
-      pushIf("Режиссёр", film.directors);
-      pushIf("Жанр", film.genres);
-      pushIf("Страна", film.countries);
-      if (film.duration_min) {
-        const d = formatRuntime(film.duration_min) + (film.age_rating ? ` (${film.age_rating})` : "");
-        pushIf("Хронометраж", d);
-      }
-      pushIf("В ролях", film.actors);
-      const r = [];
-      if (film.rating_kp != null) r.push(`Кинопоиск ${Number(film.rating_kp).toFixed(1)}`);
-      if (film.rating_imdb != null) r.push(`IMDb ${Number(film.rating_imdb).toFixed(1)}`);
-      if (film.user_rating != null && film.user_rating !== "") r.push(`Моя оценка ${film.user_rating}/10`);
-      if (r.length) lines.push(`Рейтинг: ${r.join(" | ")}`);
-      const syn = (film.description || film.short_description || "").trim();
-      if (syn) lines.push("", "О фильме:", syn);
-      if (film.user_notes && film.user_notes.trim()) lines.push("", "Впечатления:", film.user_notes.trim());
-    } else {
-      pushIf("Director", film.directors);
-      pushIf("Genre", film.genres);
-      pushIf("Country", film.countries);
-      if (film.duration_min) {
-        const d = formatRuntime(film.duration_min) + (film.age_rating ? ` (${film.age_rating})` : "");
-        pushIf("Runtime", d);
-      }
-      pushIf("Cast", film.actors);
-      const r = [];
-      if (film.rating_kp != null) r.push(`KP ${Number(film.rating_kp).toFixed(1)}`);
-      if (film.rating_imdb != null) r.push(`IMDb ${Number(film.rating_imdb).toFixed(1)}`);
-      if (film.user_rating != null && film.user_rating !== "") r.push(`My score ${film.user_rating}/10`);
-      if (r.length) lines.push(`Rating: ${r.join(" | ")}`);
-      const syn = (film.description || film.short_description || "").trim();
-      if (syn) lines.push("", "Synopsis:", syn);
-      if (film.user_notes && film.user_notes.trim()) lines.push("", "Notes:", film.user_notes.trim());
+    const runtimeStr = film.duration_min
+      ? formatRuntime(film.duration_min) + (film.age_rating ? ` (${film.age_rating})` : "")
+      : "";
+    const ratings = [];
+    if (film.rating_kp != null) {
+      ratings.push(`${isRu ? "Кинопоиск" : "KP"} ${Number(film.rating_kp).toFixed(1)}`);
     }
+    if (film.rating_imdb != null) {
+      ratings.push(`IMDb ${Number(film.rating_imdb).toFixed(1)}`);
+    }
+    if (film.user_rating != null && film.user_rating !== "") {
+      ratings.push(`${isRu ? "Моя оценка" : "My score"} ${film.user_rating}/10`);
+    }
+
+    pushIf(isRu ? "Режиссёр" : "Director", film.directors);
+    pushIf(isRu ? "Жанр" : "Genre", film.genres);
+    pushIf(isRu ? "Страна" : "Country", film.countries);
+    pushIf(isRu ? "Хронометраж" : "Runtime", runtimeStr);
+    pushIf(isRu ? "В ролях" : "Cast", film.actors);
+    if (ratings.length) {
+      lines.push(`${isRu ? "Рейтинг" : "Rating"}: ${ratings.join(" | ")}`);
+    }
+    const syn = (film.description || film.short_description || "").trim();
+    if (syn) lines.push("", isRu ? "О фильме:" : "Synopsis:", syn);
+
+    const hashtags = (els.hashtagsInput.value || "").trim();
+    if (studioState.includeHashtags && hashtags) {
+      lines.push("", hashtags);
+    }
+
     return lines.join("\n").trim();
   }
 
@@ -1444,7 +965,11 @@
     if (film.year) bits.push(String(film.year));
     if (film.genres) bits.push(...film.genres.split(",").map((s) => s.trim()).filter(Boolean));
     if (film.directors) bits.push(...film.directors.split(",").map((s) => s.trim()).filter(Boolean));
-    bits.push("STUDIO-T58", S.getLang() === "en" ? "movie review" : "обзор фильма");
+    const rawHashtags = (els.hashtagsInput.value || "")
+      .split(/\s+/)
+      .map((t) => t.replace(/^#+/, "").trim())
+      .filter(Boolean);
+    bits.push(...rawHashtags, "STUDIO-T58");
     return [...new Set(bits)].join(", ").slice(0, 480);
   }
 
@@ -1457,12 +982,12 @@
     els.subtitleInput.value = f.title_orig || "";
     els.badgeInput.value = c.topBadge || "";
     els.hookInput.value = f.short_description || f.slogan || "";
-    els.userRatingInput.value = f.user_rating !== null && f.user_rating !== undefined ? String(f.user_rating) : "";
-    els.watchStatusSelect.value = f.watch_status || "watched";
-    els.watchedDateInput.value = f.watched_at || todayIso();
+    els.userRatingInput.value =
+      f.user_rating !== null && f.user_rating !== undefined ? String(f.user_rating) : "";
     els.yearInput.value = f.year ? String(f.year) : "";
     els.genresInput.value = f.genres || "";
-    els.notesInput.value = f.user_notes || "";
+    els.hashtagsInput.value = studioState.hashtagsText || "";
+    els.includeHashtags.checked = studioState.includeHashtags;
 
     els.showMyScore.checked = c.showMyScore !== false;
     els.showRatings.checked = c.showRatings !== false;
@@ -1475,9 +1000,6 @@
     els.titleScaleRange.value = String(c.titleScale ?? 100);
     els.titleScaleValue.textContent = `${c.titleScale ?? 100}%`;
 
-    document.querySelectorAll(".preset-btn").forEach((b) => {
-      b.classList.toggle("active", b.dataset.preset === c.preset);
-    });
     document.querySelectorAll("[data-poster-side]").forEach((b) => {
       b.classList.toggle("active", b.dataset.posterSide === c.posterSide);
     });
@@ -1487,9 +1009,14 @@
     document.querySelectorAll("[data-export-format]").forEach((b) => {
       b.classList.toggle("active", b.dataset.exportFormat === c.exportFormat);
     });
-    document.querySelectorAll(".score-chip").forEach((b) => {
-      const val = Number(b.dataset.quickScore);
-      b.classList.toggle("active", f.user_rating !== null && Number(f.user_rating) === val);
+    document.querySelectorAll(".score-chip[data-quick-score]").forEach((b) => {
+      const raw = b.dataset.quickScore;
+      const active =
+        raw !== "" &&
+        f.user_rating !== null &&
+        f.user_rating !== undefined &&
+        Number(f.user_rating) === Number(raw);
+      b.classList.toggle("active", active);
     });
   }
 
@@ -1497,16 +1024,19 @@
     const f = studioState.film;
     const esc = S.escapeHtml;
 
-    // Rating pills in header
     const pills = [];
     if (f.user_rating !== null && f.user_rating !== undefined && f.user_rating !== "") {
       pills.push(`<span class="dossier-pill dossier-pill-my">★ ${esc(f.user_rating)}/10</span>`);
     }
     if (f.rating_kp != null) {
-      pills.push(`<span class="dossier-pill dossier-pill-kp">${esc(st("lblKp"))} ${Number(f.rating_kp).toFixed(1)}</span>`);
+      pills.push(
+        `<span class="dossier-pill dossier-pill-kp">${esc(st("lblKp"))} ${Number(f.rating_kp).toFixed(1)}</span>`
+      );
     }
     if (f.rating_imdb != null) {
-      pills.push(`<span class="dossier-pill dossier-pill-imdb">IMDb ${Number(f.rating_imdb).toFixed(1)}</span>`);
+      pills.push(
+        `<span class="dossier-pill dossier-pill-imdb">IMDb ${Number(f.rating_imdb).toFixed(1)}</span>`
+      );
     }
     els.dossierBadges.innerHTML = pills.join("");
 
@@ -1529,7 +1059,10 @@
 
     const countryYear = [f.countries, f.year ? String(f.year) : ""].filter(Boolean).join(" · ");
     const runtimeStr = [formatRuntime(f.duration_min), f.age_rating].filter(Boolean).join(" · ");
-    const actorsList = (f.actors || "").split(",").map((s) => s.trim()).filter(Boolean);
+    const actorsList = (f.actors || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
 
     els.dossierContent.innerHTML = `
       <div class="dossier-grid">
@@ -1639,7 +1172,10 @@
     els.searchResults.innerHTML = items
       .map((item, idx) => {
         const poster = item.poster_preview_url || item.poster_url;
-        const rating = item.rating_kp != null ? `<span class="sr-rating tabular">${Number(item.rating_kp).toFixed(1)}</span>` : "";
+        const rating =
+          item.rating_kp != null
+            ? `<span class="sr-rating tabular">${Number(item.rating_kp).toFixed(1)}</span>`
+            : "";
         const sub = [item.title_orig, item.year, item.genres].filter(Boolean).join(" · ");
         return `
           <button class="search-result-item" type="button" data-search-idx="${idx}">
@@ -1695,8 +1231,6 @@
     } else {
       loadFilmIntoEditor(
         {
-          ...studioState.film,
-          id: null,
           kinopoisk_id: null,
           title_ru: item.title_ru || "",
           title_orig: item.title_orig || "",
@@ -1714,7 +1248,6 @@
           backdrop_url: item.poster_url || "",
           stills: [],
           web_url: "",
-          cover_settings: {},
         },
         true
       );
@@ -1723,9 +1256,7 @@
   }
 
   function loadFilmIntoEditor(filmData, autoColor = false) {
-    const savedCover = filmData.cover_settings && typeof filmData.cover_settings === "object" ? filmData.cover_settings : {};
     studioState.film = {
-      id: filmData.id ?? null,
       kinopoisk_id: filmData.kinopoisk_id ?? null,
       title_ru: filmData.title_ru || "",
       title_orig: filmData.title_orig || "",
@@ -1746,33 +1277,25 @@
       rating_kp: filmData.rating_kp ?? null,
       rating_imdb: filmData.rating_imdb ?? null,
       user_rating: filmData.user_rating ?? null,
-      watch_status: filmData.watch_status || "watched",
-      watched_at: filmData.watched_at || todayIso(),
-      user_notes: filmData.user_notes || "",
       poster_url: filmData.poster_url || "",
       backdrop_url: filmData.backdrop_url || filmData.poster_url || "",
       stills: Array.isArray(filmData.stills) ? filmData.stills : [],
       web_url: filmData.web_url || "",
-      cover_path: filmData.cover_path || "",
-      linked_video_id: filmData.linked_video_id ?? null,
+      hashtags_ru: Array.isArray(filmData.hashtags_ru) ? filmData.hashtags_ru : [],
+      hashtags_en: Array.isArray(filmData.hashtags_en) ? filmData.hashtags_en : [],
     };
 
-    const hasSavedAccent = Boolean(savedCover.accentColor);
-    studioState.cover = {
-      ...defaultCoverSettings(),
-      ...studioState.cover,
-      ...savedCover,
-    };
+    studioState.hashtagsTouched = false;
+    refreshAutoHashtags(false);
     syncInputsFromState();
     renderDossier();
     renderStillsStrip();
-    refreshFilmArtworks(autoColor && !hasSavedAccent);
+    refreshFilmArtworks(autoColor);
   }
 
   function resetBlankCover() {
     els.exportResult.classList.add("hidden");
     studioState.film = {
-      id: null,
       kinopoisk_id: null,
       title_ru: "",
       title_orig: "",
@@ -1790,16 +1313,15 @@
       rating_kp: null,
       rating_imdb: null,
       user_rating: 8.5,
-      watch_status: "watched",
-      watched_at: todayIso(),
-      user_notes: "",
       poster_url: "",
       backdrop_url: "",
       stills: [],
       web_url: "",
-      cover_path: "",
-      linked_video_id: null,
+      hashtags_ru: [],
+      hashtags_en: [],
     };
+    studioState.hashtagsTouched = false;
+    studioState.hashtagsText = "";
     studioState.posterImg = null;
     studioState.backdropImg = null;
     syncInputsFromState();
@@ -1809,140 +1331,11 @@
     S.toast(st("manualReset"));
   }
 
-  // --- Journal CRUD & Rendering ---
-
-  async function refreshJournal() {
-    try {
-      const res = await S.api("/api/studio/films");
-      studioState.films = res.films || [];
-      studioState.stats = res.stats || { total: 0, counts: {}, avg_user_rating: null, watched_minutes: 0 };
-      updateJournalCounters();
-      renderJournalGrid();
-    } catch (_) {}
-  }
-
-  function updateJournalCounters() {
-    const stats = studioState.stats;
-    const total = stats.total || 0;
-    els.journalTabCount.textContent = String(total);
-    els.navCount.textContent = String(total);
-    els.navCount.classList.toggle("hidden", total === 0);
-
-    els.jStatTotal.textContent = String(total);
-    els.jStatWatched.textContent = String(stats.counts?.watched || 0);
-    els.jStatAvg.textContent = stats.avg_user_rating != null ? `${Number(stats.avg_user_rating).toFixed(1)} / 10` : "—";
-    const hours = Math.round((stats.watched_minutes || 0) / 60);
-    els.jStatHours.textContent = `${hours} ${st("hoursUnit")}`;
-
-    const setCount = (key, val) => {
-      const node = document.querySelector(`[data-jcount="${key}"]`);
-      if (node) node.textContent = String(val);
-    };
-    setCount("all", total);
-    setCount("watched", stats.counts?.watched || 0);
-    setCount("planned", stats.counts?.planned || 0);
-    setCount("watching", stats.counts?.watching || 0);
-    setCount("dropped", stats.counts?.dropped || 0);
-  }
-
-  function renderJournalGrid() {
-    const esc = S.escapeHtml;
-    const q = (studioState.journalSearch || "").trim().toLowerCase();
-    let list = studioState.films.filter((f) => {
-      if (studioState.journalFilter !== "all" && f.watch_status !== studioState.journalFilter) {
-        return false;
-      }
-      if (q) {
-        const hay = `${f.title_ru} ${f.title_orig} ${f.directors} ${f.genres} ${f.actors} ${f.year || ""}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-
-    const sortMode = studioState.journalSort;
-    list = [...list].sort((a, b) => {
-      if (sortMode === "user_rating") return (b.user_rating ?? -1) - (a.user_rating ?? -1);
-      if (sortMode === "rating_kp") return (b.rating_kp ?? -1) - (a.rating_kp ?? -1);
-      if (sortMode === "year") return (b.year ?? 0) - (a.year ?? 0);
-      return String(b.updated_at || "").localeCompare(String(a.updated_at || ""));
-    });
-
-    if (!list.length) {
-      els.journalGrid.innerHTML = `
-        <div class="empty-state">
-          <p class="empty-title">${esc(st("journalEmptyTitle"))}</p>
-          <p class="empty-sub">${esc(st("journalEmptySub"))}</p>
-        </div>`;
-      return;
-    }
-
-    const statusLabels = st("statusLabels");
-    els.journalGrid.innerHTML = list
-      .map((f) => {
-        const poster = f.poster_url ? `<img src="${esc(proxyImageUrl(f.poster_url))}" alt="" loading="lazy" />` : `<div class="jcard-poster-empty">T58</div>`;
-        const myBadge = f.user_rating != null ? `<span class="jcard-score tabular">★ ${esc(f.user_rating)}</span>` : "";
-        const kpBadge = f.rating_kp != null ? `<span class="jcard-kp tabular">${esc(st("lblKp"))} ${Number(f.rating_kp).toFixed(1)}</span>` : "";
-        const stLabel = statusLabels[f.watch_status] || f.watch_status;
-        const meta = [f.year, f.genres].filter(Boolean).join(" · ");
-        return `
-          <article class="journal-card" data-film-id="${f.id}">
-            <div class="jcard-poster">
-              ${poster}
-              <span class="jcard-status jstatus-${esc(f.watch_status)}">${esc(stLabel)}</span>
-              ${myBadge}
-            </div>
-            <div class="jcard-body">
-              <div class="jcard-head">
-                <h4 class="jcard-title" title="${esc(f.title_ru)}">${esc(f.title_ru)}</h4>
-                ${kpBadge}
-              </div>
-              <div class="jcard-meta">${esc(meta || f.title_orig || "")}</div>
-              ${f.directors ? `<div class="jcard-director">${esc(st("lblDirector"))}: ${esc(f.directors)}</div>` : ""}
-              ${f.user_notes ? `<p class="jcard-notes">${esc(f.user_notes)}</p>` : ""}
-              <div class="jcard-actions">
-                <button class="btn btn-secondary btn-xs" type="button" data-j-open="${f.id}">${esc(st("btnOpenLab"))}</button>
-                <button class="btn btn-ghost btn-xs" type="button" data-j-copy="${f.id}">${esc(st("btnCopyInfo"))}</button>
-                <button class="btn btn-ghost btn-xs jcard-del" type="button" data-j-del="${f.id}">${esc(st("btnDelete"))}</button>
-              </div>
-            </div>
-          </article>`;
-      })
-      .join("");
-  }
-
-  async function saveCurrentToJournal(silent = false) {
-    const title = (studioState.film.title_ru || "").trim();
-    if (!title) {
-      S.toast(st("searchEmpty"), true);
-      els.titleInput.focus();
-      return null;
-    }
-    const payload = {
-      ...studioState.film,
-      cover_settings: { ...studioState.cover },
-    };
-    try {
-      const res = await S.api("/api/studio/films", {
-        method: "POST",
-        body: JSON.stringify(payload),
-      });
-      studioState.film.id = res.film.id;
-      studioState.stats = res.stats;
-      await refreshJournal();
-      if (!silent) S.toast(st("savedToJournal", res.film.title_ru));
-      return res.film;
-    } catch (err) {
-      S.toast(err.message, true);
-      return null;
-    }
-  }
-
   // --- Export & Download ---
 
   function getCanvasDataUrl() {
     renderCanvasNow();
-    const isPng = studioState.cover.exportFormat === "png";
-    return isPng
+    return studioState.cover.exportFormat === "png"
       ? els.canvas.toDataURL("image/png")
       : els.canvas.toDataURL("image/jpeg", 0.92);
   }
@@ -1950,20 +1343,18 @@
   function makeCoverStem() {
     const title = (studioState.film.title_ru || studioState.film.title_orig || "studio_t58_cover").trim();
     const year = studioState.film.year ? `_${studioState.film.year}` : "";
-    return `${title}${year}_${studioState.cover.preset}`;
+    return `${title}${year}_cover`;
   }
 
   async function exportCoverToDisk() {
     els.exportBtn.disabled = true;
     try {
-      const dataUrl = getCanvasDataUrl();
       const res = await S.api("/api/studio/export-cover", {
         method: "POST",
         body: JSON.stringify({
-          data_url: dataUrl,
+          data_url: getCanvasDataUrl(),
           filename: makeCoverStem(),
           output_dir: els.coverOutDir.value.trim(),
-          film_id: studioState.film.id,
         }),
       });
       studioState.lastExportPath = res.path;
@@ -1995,10 +1386,9 @@
   }
 
   function downloadCoverInBrowser() {
-    const dataUrl = getCanvasDataUrl();
     const ext = studioState.cover.exportFormat === "png" ? "png" : "jpg";
     const a = document.createElement("a");
-    a.href = dataUrl;
+    a.href = getCanvasDataUrl();
     a.download = `${makeCoverStem().replace(/[<>:"/\\|?*]+/g, "_")}.${ext}`;
     document.body.appendChild(a);
     a.click();
@@ -2033,27 +1423,16 @@
     reader.readAsDataURL(file);
   }
 
-  // --- Sub-tabs ---
-
-  function setStudioSubTab(tab) {
-    studioState.subTab = tab === "journal" ? "journal" : "lab";
-    document.querySelectorAll(".studio-subtab").forEach((b) => {
-      b.classList.toggle("active", b.dataset.studioTab === studioState.subTab);
-    });
-    els.labSubView.classList.toggle("hidden", studioState.subTab !== "lab");
-    els.journalSubView.classList.toggle("hidden", studioState.subTab !== "journal");
-    if (studioState.subTab === "journal") {
-      refreshJournal();
-    } else {
-      scheduleRender();
+  async function copyToClipboard(text, successMsg) {
+    try {
+      await navigator.clipboard.writeText(text);
+      S.toast(successMsg);
+    } catch (_) {
+      S.toast(text);
     }
   }
 
   // --- Event Bindings ---
-
-  document.querySelectorAll(".studio-subtab").forEach((btn) => {
-    btn.addEventListener("click", () => setStudioSubTab(btn.dataset.studioTab));
-  });
 
   els.searchBtn.addEventListener("click", runFilmSearch);
   els.searchInput.addEventListener("keydown", (e) => {
@@ -2080,15 +1459,6 @@
     }
   });
 
-  // Preset, poster side, resolution, format controls
-  document.querySelectorAll(".preset-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      studioState.cover.preset = btn.dataset.preset;
-      syncInputsFromState();
-      scheduleRender();
-    });
-  });
-
   document.querySelectorAll("[data-poster-side]").forEach((btn) => {
     btn.addEventListener("click", () => {
       studioState.cover.posterSide = btn.dataset.posterSide;
@@ -2112,13 +1482,19 @@
     });
   });
 
-  // Inspector text & journal bindings
+  // Inspector bindings
   els.titleInput.addEventListener("input", () => {
     studioState.film.title_ru = els.titleInput.value;
+    studioState.film.hashtags_ru = [];
+    studioState.film.hashtags_en = [];
+    refreshAutoHashtags(false);
     scheduleRender();
   });
   els.subtitleInput.addEventListener("input", () => {
     studioState.film.title_orig = els.subtitleInput.value;
+    studioState.film.hashtags_ru = [];
+    studioState.film.hashtags_en = [];
+    refreshAutoHashtags(false);
     scheduleRender();
   });
   els.badgeInput.addEventListener("input", () => {
@@ -2133,41 +1509,43 @@
   els.userRatingInput.addEventListener("input", () => {
     const raw = els.userRatingInput.value.trim();
     studioState.film.user_rating = raw === "" ? null : Number(raw);
-    document.querySelectorAll(".score-chip").forEach((b) => {
-      b.classList.toggle("active", raw !== "" && Number(b.dataset.quickScore) === Number(raw));
+    document.querySelectorAll(".score-chip[data-quick-score]").forEach((b) => {
+      b.classList.toggle(
+        "active",
+        raw !== "" && b.dataset.quickScore !== "" && Number(b.dataset.quickScore) === Number(raw)
+      );
     });
     renderDossier();
     scheduleRender();
   });
-  document.querySelectorAll(".score-chip").forEach((btn) => {
+  document.querySelectorAll(".score-chip[data-quick-score]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const val = Number(btn.dataset.quickScore);
-      studioState.film.user_rating = val;
-      els.userRatingInput.value = String(val);
-      document.querySelectorAll(".score-chip").forEach((b) => b.classList.toggle("active", b === btn));
+      const raw = btn.dataset.quickScore;
+      studioState.film.user_rating = raw === "" ? null : Number(raw);
+      els.userRatingInput.value = raw;
+      document.querySelectorAll(".score-chip[data-quick-score]").forEach((b) => {
+        b.classList.toggle("active", raw !== "" && b === btn);
+      });
       renderDossier();
       scheduleRender();
     });
   });
-  els.watchStatusSelect.addEventListener("change", () => {
-    studioState.film.watch_status = els.watchStatusSelect.value;
-  });
-  els.watchedDateInput.addEventListener("change", () => {
-    studioState.film.watched_at = els.watchedDateInput.value;
-  });
   els.yearInput.addEventListener("input", () => {
     const val = Number(els.yearInput.value);
     studioState.film.year = val >= 1888 && val <= 2100 ? val : null;
+    studioState.film.hashtags_ru = [];
+    studioState.film.hashtags_en = [];
+    refreshAutoHashtags(false);
     renderDossier();
     scheduleRender();
   });
   els.genresInput.addEventListener("input", () => {
     studioState.film.genres = els.genresInput.value;
+    studioState.film.hashtags_ru = [];
+    studioState.film.hashtags_en = [];
+    refreshAutoHashtags(false);
     renderDossier();
     scheduleRender();
-  });
-  els.notesInput.addEventListener("input", () => {
-    studioState.film.user_notes = els.notesInput.value;
   });
 
   // Toggles
@@ -2242,7 +1620,7 @@
     els.customBackdropFile.value = "";
   });
 
-  // Export / save / folder picker
+  // Export & folder picker
   els.pickCoverDirBtn.addEventListener("click", async () => {
     try {
       const res = await S.api("/api/pick-folder", {
@@ -2254,32 +1632,45 @@
       S.toast(err.message, true);
     }
   });
-  els.saveJournalBtn.addEventListener("click", () => saveCurrentToJournal(false));
   els.exportBtn.addEventListener("click", exportCoverToDisk);
   els.downloadBtn.addEventListener("click", downloadCoverInBrowser);
 
-  // Dossier actions
-  els.copyDescBtn.addEventListener("click", async () => {
-    const text = buildClientFormattedDescription(studioState.film);
-    try {
-      await navigator.clipboard.writeText(text);
-      S.toast(st("copiedDesc"));
-    } catch (_) {
-      S.toast(text);
+  // Dossier & Hashtags actions
+  els.hashtagsInput.addEventListener("input", () => {
+    studioState.hashtagsTouched = true;
+    studioState.hashtagsText = els.hashtagsInput.value;
+  });
+  els.includeHashtags.addEventListener("change", () => {
+    studioState.includeHashtags = els.includeHashtags.checked;
+  });
+  els.regenHashtagsBtn.addEventListener("click", () => {
+    studioState.hashtagsTouched = false;
+    refreshAutoHashtags(true);
+    if (els.hashtagsInput.value.trim()) {
+      S.toast(st("hashtagsRegenerated"));
+    } else {
+      S.toast(st("noHashtags"), true);
     }
   });
+  els.copyHashtagsBtn.addEventListener("click", () => {
+    const text = (els.hashtagsInput.value || "").trim();
+    if (!text) {
+      S.toast(st("noHashtags"), true);
+      return;
+    }
+    copyToClipboard(text, st("copiedHashtags"));
+  });
 
-  els.copyTitleBtn.addEventListener("click", async () => {
+  els.copyDescBtn.addEventListener("click", () => {
+    copyToClipboard(buildClientFormattedDescription(studioState.film), st("copiedDesc"));
+  });
+
+  els.copyTitleBtn.addEventListener("click", () => {
     const f = studioState.film;
     const title = [f.title_ru || f.title_orig || st("defaultTitle"), f.year ? `(${f.year})` : ""]
       .filter(Boolean)
       .join(" ");
-    try {
-      await navigator.clipboard.writeText(title);
-      S.toast(st("copiedTitle"));
-    } catch (_) {
-      S.toast(title);
-    }
+    copyToClipboard(title, st("copiedTitle"));
   });
 
   els.applyVideoBtn.addEventListener("click", async () => {
@@ -2300,7 +1691,6 @@
           title,
           description: buildClientFormattedDescription(f),
           tags: buildAutoTags(f),
-          film_id: f.id,
         }),
       });
       S.toast(st("appliedToVideo", res.video?.filename || title));
@@ -2310,84 +1700,22 @@
     }
   });
 
-  // Journal filter & actions
-  document.querySelectorAll("[data-journal-filter]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      studioState.journalFilter = btn.dataset.journalFilter;
-      document.querySelectorAll("[data-journal-filter]").forEach((b) => {
-        b.classList.toggle("active", b === btn);
-      });
-      renderJournalGrid();
-    });
-  });
-  els.journalSortSelect.addEventListener("change", () => {
-    studioState.journalSort = els.journalSortSelect.value;
-    renderJournalGrid();
-  });
-  els.journalSearchInput.addEventListener("input", () => {
-    studioState.journalSearch = els.journalSearchInput.value;
-    renderJournalGrid();
-  });
-
-  els.journalGrid.addEventListener("click", async (e) => {
-    const openBtn = e.target.closest("[data-j-open]");
-    if (openBtn) {
-      const id = Number(openBtn.dataset.jOpen);
-      const film = studioState.films.find((x) => x.id === id);
-      if (film) {
-        loadFilmIntoEditor(film, false);
-        setStudioSubTab("lab");
-      }
-      return;
-    }
-    const copyBtn = e.target.closest("[data-j-copy]");
-    if (copyBtn) {
-      const id = Number(copyBtn.dataset.jCopy);
-      const film = studioState.films.find((x) => x.id === id);
-      if (film) {
-        const text = buildClientFormattedDescription(film);
-        try {
-          await navigator.clipboard.writeText(text);
-          S.toast(st("copiedDesc"));
-        } catch (_) {}
-      }
-      return;
-    }
-    const delBtn = e.target.closest("[data-j-del]");
-    if (delBtn) {
-      const id = Number(delBtn.dataset.jDel);
-      const film = studioState.films.find((x) => x.id === id);
-      if (!film) return;
-      if (!window.confirm(st("confirmDeleteFilm", film.title_ru))) return;
-      try {
-        await S.api(`/api/studio/films/${id}`, { method: "DELETE" });
-        if (studioState.film.id === id) studioState.film.id = null;
-        S.toast(st("deletedFromJournal", film.title_ru));
-        await refreshJournal();
-      } catch (err) {
-        S.toast(err.message, true);
-      }
-    }
-  });
-
   // Bridge hooks from app.js
   S.onLangChange(() => {
     if (!studioState.badgeTouched) {
       studioState.cover.topBadge = st("defaultBadge");
       els.badgeInput.value = studioState.cover.topBadge;
     }
+    refreshAutoHashtags(false);
     renderDossier();
     renderStillsStrip();
     renderCatalogVideoDropdown();
-    updateJournalCounters();
-    renderJournalGrid();
     scheduleRender();
   });
 
   S.onViewChange((view) => {
     if (view === "studio") {
       renderCatalogVideoDropdown();
-      refreshJournal();
       scheduleRender();
     }
   });
@@ -2398,20 +1726,18 @@
 
   S.onConfigChange((cfg) => {
     els.apiWarn.classList.toggle("hidden", Boolean(cfg.kinopoisk_api_key));
-    if (document.activeElement !== els.coverOutDir && !els.coverOutDir.value && cfg.covers_output_dir) {
+    if (cfg.covers_output_dir && !els.coverOutDir.value) {
       els.coverOutDir.value = cfg.covers_output_dir;
     }
   });
 
-  // Initial studio setup
+  // Initial state
   syncInputsFromState();
   renderDossier();
   renderStillsStrip();
   renderCatalogVideoDropdown();
-  refreshJournal();
+  scheduleRender();
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => scheduleRender());
-  } else {
-    scheduleRender();
   }
 })();

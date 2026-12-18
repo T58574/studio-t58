@@ -25,11 +25,7 @@ from pydantic import BaseModel, Field
 from studio_t58.auth import AuthError, YouTubeAuth
 from studio_t58.config import AppPaths, ConfigStore
 from studio_t58.db import Database
-from studio_t58.kinopoisk import (
-    KinopoiskClient,
-    KinopoiskError,
-    format_film_description,
-)
+from studio_t58.kinopoisk import KinopoiskClient, KinopoiskError
 from studio_t58.manager import UploadManager
 from studio_t58.merger import MergeManager
 from studio_t58.scanner import VIDEO_EXTENSIONS, sanitize_title, scan_folder
@@ -119,42 +115,10 @@ class MergeStartRequest(BaseModel):
     auto_hide_sources: bool = True
 
 
-class FilmUpsertRequest(BaseModel):
-    id: int | None = None
-    kinopoisk_id: int | None = None
-    title_ru: str
-    title_orig: str = ""
-    year: int | None = None
-    film_type: str = "FILM"
-    directors: str = ""
-    genres: str = ""
-    countries: str = ""
-    actors: str = ""
-    duration_min: int | None = None
-    age_rating: str = ""
-    slogan: str = ""
-    short_description: str = ""
-    description: str = ""
-    rating_kp: float | None = None
-    rating_imdb: float | None = None
-    user_rating: float | None = None
-    watch_status: str = "watched"
-    watched_at: str = ""
-    user_notes: str = ""
-    poster_url: str = ""
-    backdrop_url: str = ""
-    stills: list[dict[str, Any]] = Field(default_factory=list)
-    web_url: str = ""
-    cover_settings: dict[str, Any] = Field(default_factory=dict)
-    cover_path: str = ""
-    linked_video_id: int | None = None
-
-
 class CoverExportRequest(BaseModel):
     data_url: str
     filename: str = "cover"
     output_dir: str = ""
-    film_id: int | None = None
 
 
 class UploadImageRequest(BaseModel):
@@ -166,7 +130,6 @@ class ApplyFilmToVideoRequest(BaseModel):
     title: str
     description: str = ""
     tags: str = ""
-    film_id: int | None = None
 
 
 class RevealFileRequest(BaseModel):
@@ -656,29 +619,7 @@ def create_app(
             )
         except KinopoiskError as exc:
             raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
-
-        existing = app_db.get_film_by_kp_id(kp_id)
-        if existing:
-            film["id"] = existing["id"]
-            film["user_rating"] = existing["user_rating"]
-            film["watch_status"] = existing["watch_status"]
-            film["watched_at"] = existing["watched_at"]
-            film["user_notes"] = existing["user_notes"]
-            film["cover_settings"] = existing["cover_settings"]
-            film["cover_path"] = existing["cover_path"]
-            film["linked_video_id"] = existing["linked_video_id"]
-        else:
-            film["id"] = None
-            film["user_rating"] = None
-            film["watch_status"] = "watched"
-            film["watched_at"] = ""
-            film["user_notes"] = ""
-            film["cover_settings"] = {}
-            film["cover_path"] = ""
-            film["linked_video_id"] = None
-
-        film["formatted_description_ru"] = format_film_description(film, "ru")
-        film["formatted_description_en"] = format_film_description(film, "en")
+        film["user_rating"] = None
         return film
 
     @app.get("/api/studio/image")
@@ -747,8 +688,6 @@ def create_app(
 
         if req.output_dir and req.output_dir.strip():
             app_config.update(covers_output_dir=str(out_dir.resolve()))
-        if req.film_id:
-            app_db.update_film_cover_path(req.film_id, str(out_path.resolve()))
 
         app_db.log_event("success", f"Сохранена обложка: {out_path.name} ({len(raw) // 1024} КБ)")
         return {
@@ -757,37 +696,6 @@ def create_app(
             "size_bytes": len(raw),
             "yt_limit_ok": len(raw) <= 2 * 1024 * 1024,
         }
-
-    @app.get("/api/studio/films")
-    async def get_studio_films(status: str = "", q: str = "") -> dict[str, Any]:
-        films = app_db.list_films(
-            watch_status=status.strip() or None,
-            search=q.strip() or None,
-        )
-        return {
-            "films": films,
-            "stats": app_db.get_film_stats(),
-        }
-
-    @app.post("/api/studio/films")
-    async def post_studio_film(req: FilmUpsertRequest) -> dict[str, Any]:
-        saved = app_db.upsert_film(req.model_dump())
-        saved["formatted_description_ru"] = format_film_description(saved, "ru")
-        saved["formatted_description_en"] = format_film_description(saved, "en")
-        app_db.log_event("info", f"Фильм сохранён в дневник: {saved['title_ru']}")
-        return {
-            "film": saved,
-            "stats": app_db.get_film_stats(),
-        }
-
-    @app.delete("/api/studio/films/{film_id}")
-    async def delete_studio_film(film_id: int) -> dict[str, Any]:
-        existing = app_db.get_film(film_id)
-        if not existing:
-            raise HTTPException(status_code=404, detail="Фильм не найден в дневнике.")
-        app_db.delete_film(film_id)
-        app_db.log_event("info", f"Удалён из дневника: {existing['title_ru']}")
-        return {"deleted": True, "id": film_id, "stats": app_db.get_film_stats()}
 
     @app.post("/api/studio/apply-to-video")
     async def post_studio_apply_to_video(req: ApplyFilmToVideoRequest) -> dict[str, Any]:

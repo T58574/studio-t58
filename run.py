@@ -81,6 +81,7 @@ def _run_browser_mode(paths: AppPaths, config_store: ConfigStore) -> int:
     finally:
         app.state.merger.shutdown()
         app.state.manager.shutdown()
+        app.state.kinopoisk.close()
     return 0
 
 
@@ -195,6 +196,7 @@ def _run_desktop_mode(paths: AppPaths, config_store: ConfigStore) -> int:
     finally:
         app.state.merger.shutdown()
         app.state.manager.shutdown()
+        app.state.kinopoisk.close()
         server.should_exit = True
         server_thread.join(timeout=3.0)
     return 0
