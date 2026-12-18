@@ -130,7 +130,7 @@ def test_full_scan_upload_and_safe_delete_flow(tmp_path):
         manager.shutdown()
 
 
-def test_delete_merge_sources_requires_uploaded_status(tmp_path):
+def test_delete_merge_sources_allows_local_merged_and_selective_parts(tmp_path):
     paths = AppPaths.from_root(tmp_path / "app")
     cfg = ConfigStore(paths.config_file)
     db = Database(paths.db_file)
@@ -193,23 +193,100 @@ def test_delete_merge_sources_requires_uploaded_status(tmp_path):
 
     try:
         with TestClient(app) as client:
-            # Must reject deleting sources before merged video is uploaded
-            early = client.post(f"/api/videos/{m_row['id']}/delete-sources")
-            assert early.status_code == 400
-            assert src1.exists() and src2.exists()
+            part1_id = job["parts"][0]["id"]
 
-            # Mark merged video uploaded -> now deleting sources succeeds
+            # 1. Selective deletion works even BEFORE YouTube upload when merged file exists on disk
+            part_del = client.post(
+                f"/api/videos/{m_row['id']}/delete-sources",
+                json={"part_ids": [part1_id]},
+            )
+            assert part_del.status_code == 200
+            assert part_del.json()["deleted_count"] == 1
+            assert part_del.json()["freed_bytes"] == 300
+            assert not src1.exists() and src2.exists()
+
+            # 2. If merged file is missing on disk AND not uploaded, reject deleting remaining sources
+            merged.unlink()
+            blocked = client.post(f"/api/videos/{m_row['id']}/delete-sources")
+            assert blocked.status_code == 400
+            assert src2.exists()
+
+            # 3. Once marked uploaded, remaining sources can be deleted safely
             db.mark_uploaded(m_row["id"], "yt_merged", 700)
             ok = client.post(f"/api/videos/{m_row['id']}/delete-sources")
             assert ok.status_code == 200
-            assert ok.json()["deleted_count"] == 2
-            assert ok.json()["freed_bytes"] == 700
-            assert not src1.exists() and not src2.exists()
+            assert ok.json()["deleted_count"] == 1
+            assert ok.json()["freed_bytes"] == 400
+            assert not src2.exists()
 
             # Composition history still lists both parts!
             vids = {v["id"]: v for v in client.get("/api/videos").json()["videos"]}
             merged_v = vids[m_row["id"]]
             assert len(merged_v["merge_info"]["parts"]) == 2
             assert merged_v["merge_info"]["parts"][0]["exists_on_disk"] is False
+            assert merged_v["merge_info"]["parts"][1]["exists_on_disk"] is False
+    finally:
+        manager.shutdown()
+
+
+def test_prune_missing_and_batch_hide_and_thumb_404(tmp_path):
+    paths = AppPaths.from_root(tmp_path / "app")
+    cfg = ConfigStore(paths.config_file)
+    db = Database(paths.db_file)
+    auth = FakeAuth(tmp_path)
+    manager = UploadManager(
+        db=db,
+        config_store=cfg,
+        auth=auth,
+        uploader_factory=lambda chunk_bytes: FakeUploader(),
+    )
+    app = create_app(paths=paths, db=db, config_store=cfg, auth=auth, manager=manager)
+
+    videos_dir = tmp_path / "videos"
+    videos_dir.mkdir()
+    keep_file = videos_dir / "keep.mp4"
+    ghost_file = videos_dir / "old_name.mp4"
+    keep_file.write_bytes(b"x" * 100)
+    ghost_file.write_bytes(b"y" * 100)
+    old_t = time.time() - 600
+    os.utime(keep_file, (old_t, old_t))
+    os.utime(ghost_file, (old_t, old_t))
+
+    try:
+        with TestClient(app) as client:
+            r = client.post("/api/scan", json={"folder": str(videos_dir)})
+            assert len(r.json()["videos"]) == 2
+
+            # Rename ghost_file outside the app -> next scan must auto-prune old_name.mp4
+            renamed = videos_dir / "new_name.mp4"
+            ghost_file.rename(renamed)
+            r2 = client.post("/api/scan", json={"folder": str(videos_dir)})
+            names = {v["filename"] for v in r2.json()["videos"]}
+            assert names == {"keep.mp4", "new_name.mp4"}
+
+            # Batch hide both videos
+            ids = [v["id"] for v in r2.json()["videos"]]
+            hb = client.post("/api/videos/hide-batch", json={"video_ids": ids, "hidden": True})
+            assert hb.status_code == 200
+            assert hb.json()["updated"] == 2
+            all_v = client.get("/api/videos").json()["videos"]
+            assert all(v["hidden"] is True for v in all_v)
+
+            # Manual prune endpoint removes orphaned 'new' rows from other folders too
+            orphan = db.upsert_scanned_file(
+                str(tmp_path / "gone.mp4"), "gone.mp4", "gone", 50, old_t
+            )
+            pr = client.post("/api/videos/prune-missing")
+            assert pr.status_code == 200
+            assert pr.json()["pruned"] == 1
+            assert db.get_video(orphan["id"]) is None
+
+            # Non-existent video thumb returns 404 cleanly
+            assert client.get(f"/api/videos/{orphan['id']}/thumb").status_code == 404
+
+            # Clear thumbs cache endpoint works
+            ct = client.post("/api/cache/clear-thumbs")
+            assert ct.status_code == 200
+            assert "cleared" in ct.json()
     finally:
         manager.shutdown()

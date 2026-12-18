@@ -16,6 +16,7 @@ from studio_t58.db import (
     Database,
     seconds_until_pt_midnight,
 )
+from studio_t58.fs_utils import move_to_trash
 from studio_t58.uploader import (
     QuotaExceededError,
     ResumableUploader,
@@ -166,16 +167,22 @@ class UploadManager:
 
         path = Path(row["path"])
         freed = row["size"]
+        trashed = False
         if path.exists():
-            path.unlink()
+            trashed = move_to_trash(path)
         self.db.mark_local_deleted(video_id)
         self.db.log_event(
             "info",
-            f"Удалён локальный файл: {row['filename']}",
+            f"Удалён локальный файл ({'Корзина' if trashed else 'диск'}): {row['filename']}",
             video_id=video_id,
         )
         self._notify()
-        return {"id": video_id, "filename": row["filename"], "freed_bytes": freed}
+        return {
+            "id": video_id,
+            "filename": row["filename"],
+            "freed_bytes": freed,
+            "trashed": trashed,
+        }
 
     def live_state(self) -> dict[str, Any]:
         """Return live telemetry for active uploads and manager flags."""

@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from studio_t58.db import Database
+from studio_t58.db import STATUS_NEW, Database
 
 VIDEO_EXTENSIONS = frozenset(
     {".mp4", ".mkv", ".mov", ".avi", ".webm", ".flv", ".wmv", ".ts", ".m4v"}
@@ -94,15 +94,25 @@ def scan_folder(
             row["rel_path"] = entry.name
         discovered.append(row)
 
-    # Also include already uploaded/deleted records that belong to this folder
-    # so the user can see their archive history inside the scanned folder.
+    # Clean up stale 'new' ghost records in this folder that were renamed or removed outside the app.
     folder_prefix = str(root) + os.sep
+    db.prune_missing_new_videos(folder_prefix=folder_prefix)
+
+    # Also include already uploaded/deleted/merged records that belong to this folder
+    # so the user can see their archive history inside the scanned folder.
     for existing in db.list_videos():
         if existing["path"] in seen_paths:
             continue
         if existing["path"].startswith(folder_prefix):
             p = Path(existing["path"])
             exists = p.exists()
+            has_history = (
+                existing["status"] != STATUS_NEW
+                or bool(existing.get("local_deleted"))
+                or bool(existing.get("merge_job_id"))
+            )
+            if not exists and not has_history:
+                continue
             existing["exists_on_disk"] = exists
             existing["is_recording"] = False
             try:

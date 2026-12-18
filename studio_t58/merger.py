@@ -31,6 +31,7 @@ from studio_t58.db import (
     STATUS_UPLOADED,
     Database,
 )
+from studio_t58.fs_utils import move_to_trash
 from studio_t58.scanner import TEMP_MERGE_MARKER, sanitize_title
 
 logger = logging.getLogger("studio_t58.merger")
@@ -932,31 +933,47 @@ class MergeManager:
     def shutdown(self) -> None:
         self.cancel_active()
 
-    def delete_merge_sources(self, video_id: int) -> dict[str, Any]:
-        """Delete local source files of a merged video AFTER the merged video is uploaded."""
+    def delete_merge_sources(
+        self,
+        video_id: int,
+        part_ids: list[int] | None = None,
+    ) -> dict[str, Any]:
+        """Move local source files of a merged video to Recycle Bin.
+
+        Allowed whenever the merged video exists on disk OR is already uploaded
+        to YouTube. Optionally accepts specific merge_parts.id values.
+        """
         row = self.db.get_video(video_id)
         if not row:
             raise LookupError("Видео не найдено в базе.")
         if not row.get("merge_job_id"):
             raise ValueError("Это видео не является склейкой.")
-        if row["status"] != STATUS_UPLOADED:
-            raise ValueError("Удалять исходники можно только после загрузки склеенного видео на YouTube.")
+        merged_on_disk = Path(row["path"]).is_file()
+        if row["status"] != STATUS_UPLOADED and not merged_on_disk:
+            raise ValueError(
+                "Склеенный файл не найден на диске и не загружен на YouTube — удаление исходников заблокировано."
+            )
 
         job = self.db.get_merge_job(int(row["merge_job_id"]))
         if not job:
             raise LookupError("История склейки не найдена.")
 
+        target_ids = {int(pid) for pid in part_ids} if part_ids else None
         deleted_count = 0
         freed_bytes = 0
+        trashed_any = False
         errors: list[str] = []
 
         for part in job["parts"]:
+            if target_ids is not None and int(part["id"]) not in target_ids:
+                continue
             p = Path(part["source_path"])
             sid = part.get("source_video_id")
             if p.exists():
                 try:
                     sz = p.stat().st_size
-                    p.unlink()
+                    if move_to_trash(p):
+                        trashed_any = True
                     deleted_count += 1
                     freed_bytes += sz
                 except OSError as exc:
@@ -968,7 +985,7 @@ class MergeManager:
 
         self.db.log_event(
             "info",
-            f"Удалены исходники склейки {row['filename']}: {deleted_count} файлов",
+            f"Удалены исходники склейки {row['filename']} ({'Корзина' if trashed_any else 'диск'}): {deleted_count} файлов",
             video_id=video_id,
         )
         self._notify()
@@ -976,6 +993,7 @@ class MergeManager:
             "video_id": video_id,
             "deleted_count": deleted_count,
             "freed_bytes": freed_bytes,
+            "trashed": trashed_any,
             "errors": errors,
         }
 

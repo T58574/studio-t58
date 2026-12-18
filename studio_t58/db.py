@@ -614,6 +614,48 @@ class Database:
             finally:
                 conn.close()
 
+    def prune_missing_new_videos(self, folder_prefix: str | None = None) -> int:
+        """Remove orphaned 'new' records whose files no longer exist on disk.
+
+        Preserves uploaded/in-progress/error records, locally-deleted history,
+        merged videos, and any record referenced in merge_parts.
+        """
+        with self._lock:
+            conn = _connect(self.db_path)
+            try:
+                rows = conn.execute(
+                    """
+                    SELECT v.id, v.path
+                    FROM videos v
+                    WHERE v.status = ?
+                      AND v.local_deleted = 0
+                      AND v.youtube_id IS NULL
+                      AND v.merge_job_id IS NULL
+                      AND NOT EXISTS (
+                          SELECT 1 FROM merge_parts mp WHERE mp.source_video_id = v.id
+                      )
+                    """,
+                    (STATUS_NEW,),
+                ).fetchall()
+                stale_ids: list[int] = []
+                for r in rows:
+                    p_str = str(r["path"])
+                    if folder_prefix and not p_str.startswith(folder_prefix):
+                        continue
+                    if not Path(p_str).exists():
+                        stale_ids.append(int(r["id"]))
+                if not stale_ids:
+                    return 0
+                placeholders = ",".join("?" for _ in stale_ids)
+                cur = conn.execute(
+                    f"DELETE FROM videos WHERE id IN ({placeholders})",
+                    stale_ids,
+                )
+                conn.commit()
+                return cur.rowcount
+            finally:
+                conn.close()
+
     def update_media_info(
         self,
         video_id: int,

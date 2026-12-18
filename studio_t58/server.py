@@ -7,10 +7,7 @@ import base64
 import hashlib
 import json
 import logging
-import os
 import re
-import subprocess
-import sys
 import webbrowser
 from collections.abc import AsyncGenerator, Callable
 from pathlib import Path
@@ -25,10 +22,12 @@ from pydantic import BaseModel, Field
 from studio_t58.auth import AuthError, YouTubeAuth
 from studio_t58.config import AppPaths, ConfigStore
 from studio_t58.db import Database
+from studio_t58.fs_utils import open_in_system_player, reveal_in_file_manager
 from studio_t58.kinopoisk import KinopoiskClient, KinopoiskError
 from studio_t58.manager import UploadManager
 from studio_t58.merger import MergeManager
 from studio_t58.scanner import VIDEO_EXTENSIONS, sanitize_title, scan_folder
+from studio_t58.thumbnails import ThumbnailCache
 
 logger = logging.getLogger("studio_t58.server")
 STATIC_DIR = Path(__file__).parent / "static"
@@ -58,6 +57,15 @@ class QueueRequest(BaseModel):
 
 class HideRequest(BaseModel):
     hidden: bool = True
+
+
+class HideBatchRequest(BaseModel):
+    video_ids: list[int]
+    hidden: bool = True
+
+
+class DeleteSourcesRequest(BaseModel):
+    part_ids: list[int] | None = None
 
 
 class ConfigUpdateRequest(BaseModel):
@@ -211,11 +219,15 @@ def create_app(
         app_db, app_config, app_root=app_paths.root
     )
     app_kp = kinopoisk or KinopoiskClient(app_paths.cache_dir)
+    app_thumbs = ThumbnailCache(
+        app_paths.cache_dir,
+        get_ffmpeg_bin=lambda: app_merger.get_capabilities().ffmpeg_bin,
+    )
 
     folder_picker = pick_folder_fn or _pick_folder_native
     files_picker = pick_files_fn or _pick_files_native
 
-    app = FastAPI(title="STUDIO-T58", version="4.0.0")
+    app = FastAPI(title="STUDIO-T58", version="4.1.0")
     app.state.paths = app_paths
     app.state.config_store = app_config
     app.state.db = app_db
@@ -223,6 +235,7 @@ def create_app(
     app.state.manager = app_manager
     app.state.merger = app_merger
     app.state.kinopoisk = app_kp
+    app.state.thumbs = app_thumbs
     app.state.desktop_mode = desktop_mode
 
     if STATIC_DIR.exists():
@@ -450,6 +463,78 @@ def create_app(
         app_manager.notify_config_changed()
         return {"hidden_count": count}
 
+    @app.post("/api/videos/hide-batch")
+    async def post_hide_batch(req: HideBatchRequest) -> dict[str, Any]:
+        count = app_db.set_videos_hidden(req.video_ids, req.hidden)
+        if count > 0:
+            action = "Скрыто" if req.hidden else "Возвращено"
+            app_db.log_event("info", f"{action} видео: {count}")
+        app_manager.notify_config_changed()
+        return {"updated": count, "hidden": req.hidden}
+
+    @app.post("/api/videos/prune-missing")
+    async def post_prune_missing() -> dict[str, Any]:
+        pruned = await asyncio.to_thread(app_db.prune_missing_new_videos)
+        if pruned > 0:
+            app_db.log_event("info", f"Очищено пропавших записей из каталога: {pruned}")
+        app_manager.notify_config_changed()
+        return {"pruned": pruned}
+
+    @app.post("/api/cache/clear-thumbs")
+    async def post_clear_thumbs() -> dict[str, Any]:
+        cleared = await asyncio.to_thread(app_thumbs.clear)
+        if cleared > 0:
+            app_db.log_event("info", f"Очищен кэш превью: {cleared} файлов")
+        return {"cleared": cleared}
+
+    @app.get("/api/videos/{video_id}/thumb")
+    async def get_video_thumb(video_id: int) -> FileResponse:
+        row = app_db.get_video(video_id)
+        if not row or row.get("local_deleted"):
+            raise HTTPException(status_code=404, detail="Превью недоступно.")
+        thumb_path = await asyncio.to_thread(
+            app_thumbs.get_or_generate,
+            Path(row["path"]),
+            duration_sec=row.get("duration_sec"),
+        )
+        if thumb_path is None or not thumb_path.is_file():
+            raise HTTPException(status_code=404, detail="Не удалось получить превью.")
+        return FileResponse(
+            thumb_path,
+            media_type="image/jpeg",
+            headers={"Cache-Control": "public, max-age=604800"},
+        )
+
+    @app.post("/api/videos/{video_id}/open")
+    async def post_open_video(video_id: int) -> dict[str, bool]:
+        row = app_db.get_video(video_id)
+        if not row:
+            raise HTTPException(status_code=404, detail="Видео не найдено.")
+        try:
+            await asyncio.to_thread(open_in_system_player, Path(row["path"]))
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(
+                status_code=500, detail=f"Не удалось открыть видео: {exc}"
+            ) from exc
+        return {"ok": True}
+
+    @app.post("/api/videos/{video_id}/reveal")
+    async def post_reveal_video(video_id: int) -> dict[str, bool]:
+        row = app_db.get_video(video_id)
+        if not row:
+            raise HTTPException(status_code=404, detail="Видео не найдено.")
+        try:
+            await asyncio.to_thread(reveal_in_file_manager, Path(row["path"]))
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(
+                status_code=500, detail=f"Не удалось открыть папку: {exc}"
+            ) from exc
+        return {"ok": True}
+
     @app.post("/api/videos/{video_id}/title")
     async def post_update_title(video_id: int, req: TitleUpdateRequest) -> dict[str, Any]:
         cleaned = sanitize_title(req.title)
@@ -498,9 +583,14 @@ def create_app(
         return result
 
     @app.post("/api/videos/{video_id}/delete-sources")
-    async def post_delete_sources(video_id: int) -> dict[str, Any]:
+    async def post_delete_sources(
+        video_id: int, req: DeleteSourcesRequest | None = None
+    ) -> dict[str, Any]:
+        part_ids = req.part_ids if req else None
         try:
-            result = await asyncio.to_thread(app_merger.delete_merge_sources, video_id)
+            result = await asyncio.to_thread(
+                app_merger.delete_merge_sources, video_id, part_ids
+            )
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
@@ -720,19 +810,10 @@ def create_app(
     @app.post("/api/studio/reveal-file")
     async def post_studio_reveal_file(req: RevealFileRequest) -> dict[str, bool]:
         target = Path((req.path or "").strip()).expanduser()
-        if not target.exists():
-            raise HTTPException(status_code=404, detail="Файл или папка не найдены.")
-        folder = target if target.is_dir() else target.parent
         try:
-            if sys.platform == "win32":
-                if target.is_file():
-                    subprocess.Popen(["explorer", "/select,", str(target.resolve())])
-                else:
-                    os.startfile(str(folder.resolve()))  # type: ignore[attr-defined]
-            elif sys.platform == "darwin":
-                subprocess.Popen(["open", "-R", str(target.resolve())])
-            else:
-                subprocess.Popen(["xdg-open", str(folder.resolve())])
+            await asyncio.to_thread(reveal_in_file_manager, target)
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
         except Exception as exc:
             raise HTTPException(status_code=500, detail=f"Не удалось открыть папку: {exc}") from exc
         return {"ok": True}
