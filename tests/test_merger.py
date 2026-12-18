@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from studio_t58.config import ConfigStore
 from studio_t58.db import (
     MERGE_STATUS_DONE,
     STATUS_UPLOADED,
@@ -9,10 +10,12 @@ from studio_t58.db import (
 )
 from studio_t58.merger import (
     FFmpegCapabilities,
+    MergeManager,
     analyze_merge_compatibility,
     build_ffmpeg_command,
     build_ffmetadata_chapters,
     build_youtube_chapters_text,
+    compute_compat_signature,
     sanitize_filename,
 )
 
@@ -230,3 +233,106 @@ def test_db_merge_lineage_persists_even_after_source_deletion(tmp_path):
     assert stats["counts"][STATUS_UPLOADED] == 1
     assert stats["freed_bytes"] == 100
     assert stats["hidden_count"] == 2
+
+
+def test_compute_compat_signature_matches_and_distinguishes_streams():
+    base = _sample_clip("a.mp4", video_codec="h264", width=1920, height=1080, fps=59.94)
+    same = _sample_clip("b.mp4", video_codec="H264", width=1920, height=1080, fps=60.0)
+    diff_fps = _sample_clip("c.mp4", video_codec="h264", width=1920, height=1080, fps=30.0)
+    no_audio = _sample_clip("d.mp4", video_codec="h264", width=1920, height=1080, has_audio=False)
+    mkv_only = _sample_clip(
+        "e.mkv", video_codec="h264", width=1920, height=1080, audio_codec="pcm_s16le"
+    )
+
+    sig_base = compute_compat_signature(base)
+    sig_same = compute_compat_signature(same)
+    sig_diff_fps = compute_compat_signature(diff_fps)
+    sig_no_audio = compute_compat_signature(no_audio)
+    sig_mkv_only = compute_compat_signature(mkv_only)
+
+    assert sig_base is not None and sig_same is not None
+    assert sig_base["key"] == sig_same["key"]
+    assert sig_base["fps_bucket"] == 60
+    assert sig_base["mp4_copy_ok"] is True
+
+    assert sig_diff_fps is not None and sig_diff_fps["key"] != sig_base["key"]
+    assert sig_no_audio is not None and sig_no_audio["key"] != sig_base["key"]
+    assert sig_mkv_only is not None and sig_mkv_only["mp4_copy_ok"] is False
+
+    assert compute_compat_signature(None) is None
+    assert compute_compat_signature({"video_codec": "", "width": 0, "height": 0}) is None
+
+
+def test_background_catalog_probe_caches_metadata_and_skips_broken_files(tmp_path, monkeypatch):
+    import os
+    import time
+
+    from studio_t58 import merger as merger_mod
+
+    db = Database(tmp_path / "probe.db")
+    cfg = ConfigStore(tmp_path / "cfg.json")
+
+    good = tmp_path / "good.mp4"
+    bad = tmp_path / "bad.mp4"
+    good.write_bytes(b"g" * 128)
+    bad.write_bytes(b"b" * 64)
+    old_t = time.time() - 600
+    os.utime(good, (old_t, old_t))
+    os.utime(bad, (old_t, old_t))
+
+    good_row = db.upsert_scanned_file(str(good), good.name, "good", 128, old_t)
+    bad_row = db.upsert_scanned_file(str(bad), bad.name, "bad", 64, old_t)
+
+    calls: list[str] = []
+
+    def fake_probe(path, ffprobe_bin):
+        calls.append(Path(path).name)
+        if Path(path).name == "bad.mp4":
+            raise RuntimeError("corrupt file")
+        stat = Path(path).stat()
+        return {
+            "duration_sec": 42.5,
+            "size": stat.st_size,
+            "format_name": "mp4",
+            "video_codec": "h264",
+            "width": 1920,
+            "height": 1080,
+            "fps": 60.0,
+            "pix_fmt": "yuv420p",
+            "has_audio": True,
+            "audio_codec": "aac",
+            "audio_sample_rate": 48000,
+            "audio_channels": 2,
+            "probed_mtime": stat.st_mtime,
+            "probed_size": stat.st_size,
+        }
+
+    monkeypatch.setattr(merger_mod, "probe_video", fake_probe)
+
+    mm = MergeManager(db=db, config_store=cfg, app_root=tmp_path)
+    mm._caps = FFmpegCapabilities(available=True, ffmpeg_bin="ffmpeg", ffprobe_bin="ffprobe")
+    try:
+        mm.schedule_catalog_probe()
+        deadline = time.time() + 5.0
+        while time.time() < deadline:
+            if not mm.live_state()["probe"]["running"] and mm.live_state()["probe"]["revision"] > 0:
+                break
+            time.sleep(0.02)
+
+        probe_state = mm.live_state()["probe"]
+        assert probe_state["running"] is False
+        assert probe_state["revision"] >= 1
+
+        updated = db.get_video(good_row["id"])
+        assert updated is not None
+        assert updated["duration_sec"] == 42.5
+        assert updated["media_info_json"] is not None
+        assert db.get_video(bad_row["id"])["media_info_json"] is None
+
+        # Second schedule should not re-probe cached good file or failed bad file
+        prev_calls = len(calls)
+        mm.schedule_catalog_probe()
+        time.sleep(0.05)
+        assert len(calls) == prev_calls
+    finally:
+        mm.shutdown()

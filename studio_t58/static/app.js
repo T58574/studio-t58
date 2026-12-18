@@ -55,6 +55,36 @@
       layoutTable: "Table view",
       onlyUnuploadedLabel: "Unuploaded only",
       onlyUnuploadedHint: "Show only unuploaded videos in the main list (uploaded videos stay in the Uploaded tab)",
+      groupByCompatLabel: "Lossless groups",
+      groupByCompatHint: "Group videos that can be merged without re-encoding",
+      probeProgress: (done, total) => `Analyzing ${done}/${total}…`,
+      groupName: (n) => `Group ${n}`,
+      groupShort: (n) => `G${n}`,
+      groupSoloLabel: "Unique formats",
+      groupSoloHint: "No exact stream-copy match in this list",
+      groupUnprobedLabel: "Pending analysis",
+      groupUnprobedHint: "Waiting for ffprobe metadata",
+      groupSelectBtn: "Select",
+      groupMergeBtn: (n) => `Merge (${n})`,
+      groupMkvOnly: "MKV only",
+      groupFilterTooltip: "Click to filter by this lossless group",
+      groupFilterActiveTooltip: "Click to clear group filter",
+      soloBadge: "Unique",
+      noAudio: "No audio",
+      copyMatchBadge: "Copy ✓",
+      copyMismatchBadge: "Re-encode",
+      copyMismatchTooltip: (reason) => `Needs re-encode with current merge clips: ${reason}`,
+      toastGroupAddedToMerge: (n) => `Added ${n} compatible clips to Merge`,
+      groupVideoCount: (n) => `${n} pcs`,
+      diffVideoCodec: "video codec",
+      diffResolution: "resolution",
+      diffPixFmt: "pixel format",
+      diffFps: "FPS",
+      diffAudioPresence: "audio track",
+      diffAudioCodec: "audio codec",
+      diffAudioRate: "audio sample rate",
+      diffAudioChannels: "audio channels",
+      diffMp4Codec: "codec requires MKV for stream-copy",
       deleteBtn: "Delete",
       deleteSelected: "Delete selected",
       deleteSelectedCount: (n) => `Delete (${n})`,
@@ -343,6 +373,36 @@
       layoutTable: "Таблица",
       onlyUnuploadedLabel: "Только незагруженные",
       onlyUnuploadedHint: "Показывать в основном списке только незагруженные видео (загруженные остаются во вкладке «Загружено»)",
+      groupByCompatLabel: "Группы без перекодировки",
+      groupByCompatHint: "Сгруппировать видео, которые склеятся без перекодировки",
+      probeProgress: (done, total) => `Анализ ${done}/${total}…`,
+      groupName: (n) => `Группа ${n}`,
+      groupShort: (n) => `Г${n}`,
+      groupSoloLabel: "Одиночные форматы",
+      groupSoloHint: "Нет пары с идентичными потоками в этом списке",
+      groupUnprobedLabel: "Ожидают анализа",
+      groupUnprobedHint: "Ожидают чтения параметров через ffprobe",
+      groupSelectBtn: "Выбрать",
+      groupMergeBtn: (n) => `В склейку (${n})`,
+      groupMkvOnly: "Только MKV",
+      groupFilterTooltip: "Нажми, чтобы отфильтровать эту группу без перекодировки",
+      groupFilterActiveTooltip: "Нажми, чтобы сбросить фильтр группы",
+      soloBadge: "1 шт.",
+      noAudio: "Без звука",
+      copyMatchBadge: "Copy ✓",
+      copyMismatchBadge: "Рендер",
+      copyMismatchTooltip: (reason) => `Потребует перекодировки с текущей склейкой: ${reason}`,
+      toastGroupAddedToMerge: (n) => `В склейку добавлено совместимых клипов: ${n}`,
+      groupVideoCount: (n) => `${n} шт.`,
+      diffVideoCodec: "видеокодек",
+      diffResolution: "разрешение",
+      diffPixFmt: "формат пикселей",
+      diffFps: "FPS",
+      diffAudioPresence: "наличие звука",
+      diffAudioCodec: "аудиокодек",
+      diffAudioRate: "частота звука",
+      diffAudioChannels: "каналы звука",
+      diffMp4Codec: "кодек требует MKV для склейки без перекодировки",
       deleteBtn: "Удалить",
       deleteSelected: "Удалить выбранные",
       deleteSelectedCount: (n) => `Удалить (${n})`,
@@ -586,6 +646,20 @@
     trash: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>`,
   };
 
+  const COMPAT_PALETTE = [
+    { accent: "#34d399", bg: "rgba(16, 185, 129, 0.14)", border: "rgba(52, 211, 153, 0.42)", text: "#7ef0c4" },
+    { accent: "#38bdf8", bg: "rgba(14, 165, 233, 0.14)", border: "rgba(56, 189, 248, 0.42)", text: "#8dd9fc" },
+    { accent: "#f59e0b", bg: "rgba(245, 158, 11, 0.14)", border: "rgba(245, 158, 11, 0.44)", text: "#fcd37a" },
+    { accent: "#a78bfa", bg: "rgba(139, 92, 246, 0.15)", border: "rgba(167, 139, 250, 0.44)", text: "#cfc0fd" },
+    { accent: "#fb7185", bg: "rgba(244, 63, 94, 0.14)", border: "rgba(251, 113, 133, 0.44)", text: "#fda4b4" },
+    { accent: "#2dd4bf", bg: "rgba(20, 184, 166, 0.14)", border: "rgba(45, 212, 191, 0.42)", text: "#82ede0" },
+    { accent: "#fb923c", bg: "rgba(249, 115, 22, 0.14)", border: "rgba(251, 146, 60, 0.44)", text: "#fdba84" },
+    { accent: "#818cf8", bg: "rgba(99, 102, 241, 0.15)", border: "rgba(129, 140, 248, 0.44)", text: "#c1c7fc" },
+  ];
+
+  const MP4_COMPAT_VIDEO = new Set(["h264", "hevc", "av1", "mpeg4", "vp9"]);
+  const MP4_COMPAT_AUDIO = new Set(["aac", "mp3", "ac3", "eac3", "alac", "opus", "flac"]);
+
   const state = {
     lang: localStorage.getItem("studio_t58_lang") || "en",
     langPromptShown: false,
@@ -593,6 +667,10 @@
     view: "catalog",
     layout: localStorage.getItem("studio_t58_layout") || "grid",
     sort: localStorage.getItem("studio_t58_sort") || "date_desc",
+    groupByCompat: localStorage.getItem("studio_t58_group_compat") === "1",
+    groupFilterKey: null,
+    collapsedGroups: new Set(),
+    lastProbeRevision: 0,
     mergeDrawerOpen: false,
     thumbNonce: 1,
     snapshot: null,
@@ -669,6 +747,9 @@
     selectAllVisibleBtn: document.getElementById("selectAllVisibleBtn"),
     clearSelectionBtn: document.getElementById("clearSelectionBtn"),
     selectionSummary: document.getElementById("selectionSummary"),
+    activeGroupFilterChip: document.getElementById("activeGroupFilterChip"),
+    probeProgressPill: document.getElementById("probeProgressPill"),
+    groupByCompatBtn: document.getElementById("groupByCompatBtn"),
 
     // Floating Selection Dock
     selectionDock: document.getElementById("selectionDock"),
@@ -1102,16 +1183,22 @@
     renderActiveUploads(live);
     renderActiveMerge(snap.merge || {});
     renderFfmpegStatus(snap.merge?.ffmpeg || {});
+    renderProbeProgress(snap.merge?.probe || null);
     renderEvents(snap.events || []);
 
     const currActive = live.active_count ?? 0;
     const currUploaded = stats.counts?.uploaded ?? 0;
     const currRendering = Boolean(snap.merge?.is_rendering);
+    const currProbeRev = Number(snap.merge?.probe?.revision || 0);
+    const probeUpdated = currProbeRev > 0 && currProbeRev !== state.lastProbeRevision;
+    if (probeUpdated) {
+      state.lastProbeRevision = currProbeRev;
+    }
 
     if (prevRendering && !currRendering) {
       toast(t("toastMergeDone"));
       refreshVideos();
-    } else if (currActive !== prevActive || currUploaded !== prevUploaded) {
+    } else if (currActive !== prevActive || currUploaded !== prevUploaded || probeUpdated) {
       refreshVideos();
     } else if (live.active && live.active.length > 0) {
       const byId = new Map(live.active.map((a) => [a.id, a]));
@@ -1183,6 +1270,16 @@
     els.ffmpegStatusSub.textContent = sub;
     if (els.settingsFfmpegHint) {
       els.settingsFfmpegHint.textContent = `${t("ffmpegReady", ffmpeg.version || "")} · ${sub}`;
+    }
+  }
+
+  function renderProbeProgress(probe) {
+    if (!els.probeProgressPill) return;
+    if (probe && probe.running && probe.total > 0) {
+      els.probeProgressPill.textContent = t("probeProgress", probe.done || 0, probe.total);
+      els.probeProgressPill.classList.remove("hidden");
+    } else {
+      els.probeProgressPill.classList.add("hidden");
     }
   }
 
@@ -1260,7 +1357,7 @@
       .join("");
   }
 
-  function filteredVideos() {
+  function baseFilteredVideos() {
     const q = state.search.trim().toLowerCase();
     return state.videos.filter((v) => {
       if (!isVisibleInCatalog(v)) return false;
@@ -1284,8 +1381,246 @@
     });
   }
 
-  function sortedFilteredVideos() {
-    const list = [...filteredVideos()];
+  function formatFpsShort(fps) {
+    const n = Number(fps || 0);
+    if (!n || n <= 0) return "";
+    const rounded = Math.round(n);
+    if (Math.abs(n - rounded) < 0.08) return String(rounded);
+    return n.toFixed(2).replace(/\.?0+$/, "");
+  }
+
+  function formatSampleRateShort(hz) {
+    const n = Number(hz || 0);
+    if (!n || n <= 0) return "";
+    if (n % 1000 === 0) return `${n / 1000}kHz`;
+    return `${(n / 1000).toFixed(1)}kHz`;
+  }
+
+  function computeRawCompatKey(v) {
+    if (v?.compat?.key) return v.compat.key;
+    const mi = v?.media_info;
+    if (!mi) return null;
+    const vc = String(mi.video_codec || "").trim().toLowerCase();
+    const w = Number(mi.width || 0);
+    const h = Number(mi.height || 0);
+    if (!vc || w <= 0 || h <= 0) return null;
+    const pf = String(mi.pix_fmt || "").trim().toLowerCase();
+    const fps = Number(mi.fps || 0);
+    const fpsBucket = fps > 0 ? Math.round(fps) : 0;
+    const hasAudio = Boolean(mi.has_audio);
+    const ac = hasAudio ? String(mi.audio_codec || "").trim().toLowerCase() : "";
+    const ar = hasAudio ? Number(mi.audio_sample_rate || 0) : 0;
+    const ch = hasAudio ? Number(mi.audio_channels || 0) : 0;
+    const audioPart = hasAudio ? `${ac}:${ar}:${ch}` : "noaudio";
+    return `${vc}|${w}x${h}|${pf}|${fpsBucket}|${audioPart}`;
+  }
+
+  function isMediaMp4CopyOk(mi, compat) {
+    if (typeof compat?.mp4_copy_ok === "boolean") return compat.mp4_copy_ok;
+    if (!mi) return true;
+    const vc = String(mi.video_codec || "").trim().toLowerCase();
+    const hasAudio = Boolean(mi.has_audio);
+    const ac = hasAudio ? String(mi.audio_codec || "").trim().toLowerCase() : "";
+    return MP4_COMPAT_VIDEO.has(vc) && (!hasAudio || !ac || MP4_COMPAT_AUDIO.has(ac));
+  }
+
+  function buildCompatContext(videos) {
+    const rawBuckets = new Map();
+    for (const v of videos) {
+      const rawKey = computeRawCompatKey(v);
+      if (!rawKey) continue;
+      if (!rawBuckets.has(rawKey)) rawBuckets.set(rawKey, []);
+      rawBuckets.get(rawKey).push(v);
+    }
+
+    // Sub-split any bucket whose FPS spread exceeds analyze_merge_compatibility's 0.6 fps threshold
+    const refinedBuckets = new Map();
+    for (const [rawKey, items] of rawBuckets.entries()) {
+      const fpsVals = items.map((x) => Number(x.media_info?.fps || 0)).filter((f) => f > 0);
+      const spread = fpsVals.length > 1 ? Math.max(...fpsVals) - Math.min(...fpsVals) : 0;
+      if (spread > 0.6) {
+        for (const v of items) {
+          const fps = Number(v.media_info?.fps || 0);
+          const sub = fps > 0 ? Math.round(fps * 2) / 2 : 0;
+          const subKey = `${rawKey}@f${sub}`;
+          if (!refinedBuckets.has(subKey)) refinedBuckets.set(subKey, []);
+          refinedBuckets.get(subKey).push(v);
+        }
+      } else {
+        refinedBuckets.set(rawKey, items);
+      }
+    }
+
+    const multiEntries = [];
+    const soloKeys = new Set();
+    for (const [key, items] of refinedBuckets.entries()) {
+      if (items.length >= 2) {
+        const totalSize = items.reduce((acc, x) => acc + (x.size || 0), 0);
+        multiEntries.push({ key, items, totalSize });
+      } else {
+        soloKeys.add(key);
+      }
+    }
+
+    multiEntries.sort((a, b) => {
+      if (b.items.length !== a.items.length) return b.items.length - a.items.length;
+      if (b.totalSize !== a.totalSize) return b.totalSize - a.totalSize;
+      return a.key.localeCompare(b.key);
+    });
+
+    const groupsByKey = new Map();
+    const videoKeyById = new Map();
+
+    multiEntries.forEach((entry, idx) => {
+      const sample = entry.items[0];
+      const grp = {
+        key: entry.key,
+        index: idx + 1,
+        count: entry.items.length,
+        isMulti: true,
+        isSolo: false,
+        palette: COMPAT_PALETTE[idx % COMPAT_PALETTE.length],
+        sampleMedia: sample.media_info || null,
+        mp4CopyOk: isMediaMp4CopyOk(sample.media_info, sample.compat),
+      };
+      groupsByKey.set(entry.key, grp);
+      for (const v of entry.items) {
+        videoKeyById.set(v.id, entry.key);
+      }
+    });
+
+    for (const key of soloKeys) {
+      const items = refinedBuckets.get(key) || [];
+      const sample = items[0];
+      const grp = {
+        key,
+        index: 0,
+        count: items.length,
+        isMulti: false,
+        isSolo: true,
+        palette: null,
+        sampleMedia: sample?.media_info || null,
+        mp4CopyOk: isMediaMp4CopyOk(sample?.media_info, sample?.compat),
+      };
+      groupsByKey.set(key, grp);
+      for (const v of items) {
+        videoKeyById.set(v.id, key);
+      }
+    }
+
+    return { groupsByKey, videoKeyById, orderedMultiKeys: multiEntries.map((e) => e.key) };
+  }
+
+  function compatStyleAttr(palette) {
+    if (!palette) return "";
+    return ` style="--grp-accent:${palette.accent};--grp-bg:${palette.bg};--grp-border:${palette.border};--grp-text:${palette.text}"`;
+  }
+
+  function formatTechSpecs(mi, compact = false) {
+    if (!mi) return "";
+    const parts = [];
+    if (mi.width && mi.height) parts.push(`${mi.width}×${mi.height}`);
+    const fpsStr = formatFpsShort(mi.fps);
+    if (fpsStr) parts.push(`${fpsStr} fps`);
+    if (mi.video_codec) parts.push(String(mi.video_codec).toUpperCase());
+    if (mi.has_audio) {
+      const audioBits = [];
+      if (mi.audio_codec) audioBits.push(String(mi.audio_codec).toUpperCase());
+      const sr = formatSampleRateShort(mi.audio_sample_rate);
+      if (sr) audioBits.push(sr);
+      if (!compact && mi.audio_channels) audioBits.push(`${mi.audio_channels}ch`);
+      if (audioBits.length) parts.push(audioBits.join(" "));
+    } else if (mi.video_codec) {
+      parts.push(t("noAudio"));
+    }
+    return parts.join(" · ");
+  }
+
+  function formatTechTooltip(v) {
+    const mi = v?.media_info;
+    if (!mi) return "";
+    const lines = [];
+    if (mi.width && mi.height) {
+      const fpsExact = mi.fps ? ` @ ${Number(mi.fps).toFixed(2).replace(/\.?0+$/, "")} fps` : "";
+      lines.push(`${mi.width}×${mi.height}${fpsExact}`);
+    }
+    if (mi.video_codec) {
+      const pf = mi.pix_fmt ? ` (${mi.pix_fmt})` : "";
+      lines.push(`Video: ${String(mi.video_codec).toUpperCase()}${pf}`);
+    }
+    if (mi.has_audio) {
+      const bits = [
+        mi.audio_codec ? String(mi.audio_codec).toUpperCase() : "Audio",
+        mi.audio_sample_rate ? `${mi.audio_sample_rate} Hz` : "",
+        mi.audio_channels ? `${mi.audio_channels} ch` : "",
+      ].filter(Boolean);
+      lines.push(`Audio: ${bits.join(" · ")}`);
+    } else {
+      lines.push(t("noAudio"));
+    }
+    if (v.duration_sec) {
+      lines.push(formatDuration(v.duration_sec));
+    }
+    return lines.join(" | ");
+  }
+
+  function getMergeReferenceMedia() {
+    if (!state.mergeTimeline.length) return null;
+    for (const item of state.mergeTimeline) {
+      let mi = item.probed;
+      if ((!mi || !mi.video_codec) && item.video_id !== null) {
+        const found = state.videos.find((v) => v.id === item.video_id);
+        if (found?.media_info) mi = found.media_info;
+      }
+      if (mi && mi.video_codec && mi.width > 0 && mi.height > 0) {
+        return mi;
+      }
+    }
+    return null;
+  }
+
+  function compareMediaForCopy(mi, ref, container) {
+    if (!mi || !ref || !mi.video_codec || !mi.width || !mi.height) {
+      return { status: "unknown", reasons: [] };
+    }
+    const reasons = [];
+    const vcA = String(mi.video_codec || "").toLowerCase();
+    const vcB = String(ref.video_codec || "").toLowerCase();
+    if (vcA !== vcB) reasons.push(t("diffVideoCodec"));
+    if (Number(mi.width) !== Number(ref.width) || Number(mi.height) !== Number(ref.height)) {
+      reasons.push(t("diffResolution"));
+    }
+    const pfA = String(mi.pix_fmt || "").toLowerCase();
+    const pfB = String(ref.pix_fmt || "").toLowerCase();
+    if (pfA !== pfB) reasons.push(t("diffPixFmt"));
+    const fpsA = Number(mi.fps || 0);
+    const fpsB = Number(ref.fps || 0);
+    if (fpsA > 0 && fpsB > 0 && Math.abs(fpsA - fpsB) > 0.6) {
+      reasons.push(t("diffFps"));
+    }
+    const hasA = Boolean(mi.has_audio);
+    const hasB = Boolean(ref.has_audio);
+    if (hasA !== hasB) {
+      reasons.push(t("diffAudioPresence"));
+    } else if (hasA && hasB) {
+      if (String(mi.audio_codec || "").toLowerCase() !== String(ref.audio_codec || "").toLowerCase()) {
+        reasons.push(t("diffAudioCodec"));
+      }
+      if (Number(mi.audio_sample_rate || 0) !== Number(ref.audio_sample_rate || 0)) {
+        reasons.push(t("diffAudioRate"));
+      }
+      if (Number(mi.audio_channels || 0) !== Number(ref.audio_channels || 0)) {
+        reasons.push(t("diffAudioChannels"));
+      }
+    }
+    if (container === "mp4" && !isMediaMp4CopyOk(mi, null)) {
+      reasons.push(t("diffMp4Codec"));
+    }
+    return { status: reasons.length === 0 ? "match" : "mismatch", reasons };
+  }
+
+  function sortVideosList(input) {
+    const list = [...input];
     switch (state.sort) {
       case "date_asc":
         list.sort((a, b) => (a.mtime || 0) - (b.mtime || 0));
@@ -1305,6 +1640,87 @@
         break;
     }
     return list;
+  }
+
+  function filteredVideos(compatCtx = null) {
+    const base = baseFilteredVideos();
+    if (!state.groupFilterKey) return base;
+    const ctx = compatCtx || buildCompatContext(base);
+    if (!ctx.groupsByKey.has(state.groupFilterKey)) {
+      state.groupFilterKey = null;
+      return base;
+    }
+    return base.filter((v) => ctx.videoKeyById.get(v.id) === state.groupFilterKey);
+  }
+
+  function sortedFilteredVideos(compatCtx = null) {
+    return sortVideosList(filteredVideos(compatCtx));
+  }
+
+  function buildGroupedSections(sortedList, compatCtx) {
+    const multiMap = new Map();
+    const soloItems = [];
+    const unprobedItems = [];
+
+    for (const v of sortedList) {
+      const key = compatCtx.videoKeyById.get(v.id);
+      if (!key) {
+        unprobedItems.push(v);
+        continue;
+      }
+      const grp = compatCtx.groupsByKey.get(key);
+      if (grp?.isMulti) {
+        if (!multiMap.has(key)) multiMap.set(key, []);
+        multiMap.get(key).push(v);
+      } else {
+        soloItems.push(v);
+      }
+    }
+
+    const sections = [];
+    for (const key of compatCtx.orderedMultiKeys) {
+      const items = multiMap.get(key);
+      if (!items || !items.length) continue;
+      const grp = compatCtx.groupsByKey.get(key);
+      sections.push({
+        kind: "multi",
+        id: key,
+        grp,
+        items,
+      });
+    }
+    if (soloItems.length) {
+      sections.push({
+        kind: "solo",
+        id: "__solo__",
+        grp: null,
+        items: soloItems,
+      });
+    }
+    if (unprobedItems.length) {
+      sections.push({
+        kind: "unprobed",
+        id: "__unprobed__",
+        grp: null,
+        items: unprobedItems,
+      });
+    }
+    return sections;
+  }
+
+  function displayedVideos() {
+    const base = baseFilteredVideos();
+    const ctx = buildCompatContext(base);
+    const sorted = sortedFilteredVideos(ctx);
+    if (!state.groupByCompat || state.groupFilterKey) return sorted;
+    const sections = buildGroupedSections(sorted, ctx);
+    const out = [];
+    for (const sec of sections) {
+      if (!state.collapsedGroups.has(sec.id)) {
+        out.push(...sec.items);
+      }
+    }
+    return out;
   }
 
   function updateCounts() {
@@ -1502,15 +1918,52 @@
     `;
   }
 
-  function renderGridCardHtml(v, mergeKeys) {
+  function renderCompatChipHtml(grp, isFiltered) {
+    if (!grp) return "";
+    if (grp.isMulti) {
+      const tip = isFiltered ? t("groupFilterActiveTooltip") : t("groupFilterTooltip");
+      return `<button class="compat-chip tabular" type="button" data-filter-group="${escapeHtml(grp.key)}" title="${escapeHtml(tip)}"><span class="compat-dot"></span><span>${escapeHtml(t("groupShort", grp.index))}</span></button>`;
+    }
+    return `<span class="compat-chip is-solo" title="${escapeHtml(t("groupSoloHint"))}">${escapeHtml(t("soloBadge"))}</span>`;
+  }
+
+  function renderCopyMatchPillHtml(matchInfo, inMerge) {
+    if (!matchInfo || inMerge || matchInfo.status === "unknown") return "";
+    if (matchInfo.status === "match") {
+      return `<span class="copy-match-pill">${escapeHtml(t("copyMatchBadge"))}</span>`;
+    }
+    const tip = t("copyMismatchTooltip", matchInfo.reasons.join(", "));
+    return `<span class="copy-mismatch-pill" title="${escapeHtml(tip)}">${escapeHtml(t("copyMismatchBadge"))}</span>`;
+  }
+
+  function renderGridCardHtml(v, mergeKeys, compatCtx, refMedia) {
     const selectable = isSelectable(v);
     const checked = state.selected.has(v.id);
     const inMerge = mergeKeys.has(v.path);
     const canOpen = Boolean(v.exists_on_disk && !v.local_deleted);
     const hasMergeParts = Boolean(v.merge_info?.parts?.length);
     const durBadge = formatDurationBadge(v.duration_sec || v.merge_info?.total_duration_sec);
-    const resBadge =
-      v.media_info?.width && v.media_info?.height ? `${v.media_info.height}p` : "";
+    const mi = v.media_info || null;
+    const resBadge = mi?.width && mi?.height ? `${mi.height}p` : "";
+    const fpsShort = formatFpsShort(mi?.fps);
+    const fpsBadge = fpsShort ? `${fpsShort}fps` : "";
+
+    const grpKey = compatCtx?.videoKeyById.get(v.id) || null;
+    const grp = grpKey ? compatCtx.groupsByKey.get(grpKey) : null;
+    const matchInfo = refMedia && !inMerge ? compareMediaForCopy(mi, refMedia, state.mergeContainer) : null;
+
+    const cardClasses = ["video-card"];
+    if (checked) cardClasses.push("is-selected");
+    if (inMerge) cardClasses.push("in-merge");
+    if (grp?.isMulti) cardClasses.push("has-compat-group");
+    if (matchInfo?.status === "match") cardClasses.push("is-copy-match");
+    if (matchInfo?.status === "mismatch") cardClasses.push("is-copy-mismatch");
+
+    const techSpecs = formatTechSpecs(mi, true);
+    const techTip = formatTechTooltip(v);
+    const compatChip = renderCompatChipHtml(grp, state.groupFilterKey === grpKey);
+    const copyPill = renderCopyMatchPillHtml(matchInfo, inMerge);
+    const showTechRow = Boolean(compatChip || copyPill || techSpecs);
 
     const metaBits = [formatDate(v.mtime)];
     if (v.rel_path && v.rel_path !== v.filename) {
@@ -1521,7 +1974,7 @@
     const canEdit = canOpen && v.status !== "uploaded" && v.status !== "uploading" && v.status !== "queued";
 
     return `
-      <article class="video-card${checked ? " is-selected" : ""}${inMerge ? " in-merge" : ""}">
+      <article class="${cardClasses.join(" ")}"${compatStyleAttr(grp?.palette)}>
         <div class="video-thumb-wrap">
           <button
             class="video-thumb-btn"
@@ -1581,9 +2034,10 @@
           }
 
           ${
-            durBadge || resBadge
+            durBadge || resBadge || fpsBadge
               ? `<div class="thumb-overlay-br tabular">
                   ${resBadge ? `<span class="thumb-pill">${escapeHtml(resBadge)}</span>` : ""}
+                  ${fpsBadge ? `<span class="thumb-pill">${escapeHtml(fpsBadge)}</span>` : ""}
                   ${durBadge ? `<span class="thumb-pill">${escapeHtml(durBadge)}</span>` : ""}
                 </div>`
               : ""
@@ -1596,6 +2050,15 @@
             <span class="video-card-size">${escapeHtml(formatBytes(v.size))}</span>
             <span>${escapeHtml(metaBits.filter(Boolean).join(" · "))}</span>
           </div>
+          ${
+            showTechRow
+              ? `<div class="video-tech-row tabular">
+                  ${compatChip}
+                  ${copyPill}
+                  ${techSpecs ? `<span class="video-tech-specs" title="${escapeHtml(techTip)}">${escapeHtml(techSpecs)}</span>` : ""}
+                </div>`
+              : ""
+          }
           ${v.error ? `<div class="video-error">${escapeHtml(v.error)}</div>` : ""}
         </div>
 
@@ -1606,16 +2069,34 @@
     `;
   }
 
-  function renderTableRowHtml(v, mergeKeys) {
+  function renderTableRowHtml(v, mergeKeys, compatCtx, refMedia) {
     const selectable = isSelectable(v);
     const checked = state.selected.has(v.id);
     const inMerge = mergeKeys.has(v.path);
     const canOpen = Boolean(v.exists_on_disk && !v.local_deleted);
     const hasMergeParts = Boolean(v.merge_info?.parts?.length);
     const durBadge = formatDurationBadge(v.duration_sec || v.merge_info?.total_duration_sec);
+    const mi = v.media_info || null;
 
-    const subParts = [formatDate(v.mtime)];
+    const grpKey = compatCtx?.videoKeyById.get(v.id) || null;
+    const grp = grpKey ? compatCtx.groupsByKey.get(grpKey) : null;
+    const matchInfo = refMedia && !inMerge ? compareMediaForCopy(mi, refMedia, state.mergeContainer) : null;
+
+    const rowClasses = ["video-row"];
+    if (checked) rowClasses.push("is-selected");
+    if (grp?.isMulti) rowClasses.push("has-compat-group");
+    if (matchInfo?.status === "match") rowClasses.push("is-copy-match");
+    if (matchInfo?.status === "mismatch") rowClasses.push("is-copy-mismatch");
+
+    const techSpecs = formatTechSpecs(mi, false);
+    const techTip = formatTechTooltip(v);
+    const compatChip = renderCompatChipHtml(grp, state.groupFilterKey === grpKey);
+    const copyPill = renderCopyMatchPillHtml(matchInfo, inMerge);
+
+    const subParts = [];
+    if (techSpecs) subParts.push(techSpecs);
     if (v.duration_sec) subParts.push(formatDuration(v.duration_sec));
+    subParts.push(formatDate(v.mtime));
     if (v.rel_path && v.rel_path !== v.filename) subParts.push(v.rel_path);
     if (v.tags) {
       subParts.push(`#${v.tags.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 3).join(" #")}`);
@@ -1628,7 +2109,7 @@
       : "";
 
     return `
-      <div class="video-row${checked ? " is-selected" : ""}">
+      <div class="${rowClasses.join(" ")}"${compatStyleAttr(grp?.palette)}>
         <div>
           <input
             class="row-checkbox"
@@ -1660,7 +2141,11 @@
             <div class="video-title" title="${escapeHtml(v.path)}">${escapeHtml(v.filename)}</div>
             ${mergeBadge}
           </div>
-          <div class="video-sub">${escapeHtml(subParts.filter(Boolean).join(" · "))}</div>
+          <div class="video-sub tabular">
+            ${compatChip}
+            ${copyPill}
+            <span class="video-sub-text" title="${escapeHtml(techTip || subParts.filter(Boolean).join(" · "))}">${escapeHtml(subParts.filter(Boolean).join(" · "))}</span>
+          </div>
           ${v.error ? `<div class="video-error">${escapeHtml(v.error)}</div>` : ""}
         </div>
         <div class="video-size tabular">${formatBytes(v.size)}</div>
@@ -1670,14 +2155,146 @@
     `;
   }
 
+  function renderCompatGroupSpecsHtml(grp) {
+    const mi = grp?.sampleMedia;
+    if (!mi) return "";
+    const pills = [];
+    if (mi.width && mi.height) pills.push(`<span class="spec-pill tabular">${escapeHtml(`${mi.width}×${mi.height}`)}</span>`);
+    const fpsStr = formatFpsShort(mi.fps);
+    if (fpsStr) pills.push(`<span class="spec-pill tabular">${escapeHtml(`${fpsStr} fps`)}</span>`);
+    if (mi.video_codec) {
+      const pf = mi.pix_fmt ? ` · ${mi.pix_fmt}` : "";
+      pills.push(`<span class="spec-pill">${escapeHtml(`${String(mi.video_codec).toUpperCase()}${pf}`)}</span>`);
+    }
+    if (mi.has_audio) {
+      const abits = [
+        mi.audio_codec ? String(mi.audio_codec).toUpperCase() : "Audio",
+        formatSampleRateShort(mi.audio_sample_rate),
+        mi.audio_channels ? `${mi.audio_channels}ch` : "",
+      ].filter(Boolean);
+      if (abits.length) pills.push(`<span class="spec-pill tabular">${escapeHtml(abits.join(" "))}</span>`);
+    } else {
+      pills.push(`<span class="spec-pill">${escapeHtml(t("noAudio"))}</span>`);
+    }
+    if (!grp.mp4CopyOk) {
+      pills.push(`<span class="spec-pill spec-pill-warn">${escapeHtml(t("groupMkvOnly"))}</span>`);
+    }
+    return `<div class="compat-group-specs">${pills.join("")}</div>`;
+  }
+
+  function renderCompatGroupHtml(sec, mergeKeys, compatCtx, refMedia) {
+    const collapsed = state.collapsedGroups.has(sec.id);
+    const isMulti = sec.kind === "multi";
+    const totalSize = sec.items.reduce((acc, v) => acc + (v.size || 0), 0);
+    const totalDur = sec.items.reduce((acc, v) => acc + Number(v.duration_sec || 0), 0);
+    const selectableCount = sec.items.filter((v) => isSelectable(v)).length;
+    const mergeableCount = sec.items.filter((v) => v.exists_on_disk && !v.is_recording).length;
+
+    const title = isMulti
+      ? t("groupName", sec.grp.index)
+      : sec.kind === "solo"
+        ? t("groupSoloLabel")
+        : t("groupUnprobedLabel");
+    const subHint =
+      sec.kind === "solo"
+        ? `<span class="spec-pill">${escapeHtml(t("groupSoloHint"))}</span>`
+        : sec.kind === "unprobed"
+          ? `<span class="spec-pill">${escapeHtml(t("groupUnprobedHint"))}</span>`
+          : "";
+
+    const statBits = [];
+    if (totalDur > 0) statBits.push(formatDuration(totalDur));
+    statBits.push(formatBytes(totalSize));
+
+    const bodyHtml = collapsed
+      ? ""
+      : `<div class="compat-group-body">
+          <div class="${state.layout === "table" ? "video-table" : "video-grid"}">
+            ${
+              state.layout === "table"
+                ? sec.items.map((v) => renderTableRowHtml(v, mergeKeys, compatCtx, refMedia)).join("")
+                : sec.items.map((v) => renderGridCardHtml(v, mergeKeys, compatCtx, refMedia)).join("")
+            }
+          </div>
+        </div>`;
+
+    return `
+      <section class="compat-group${isMulti ? "" : " is-muted-group"}${collapsed ? " is-collapsed" : ""}"${compatStyleAttr(sec.grp?.palette)}>
+        <div class="compat-group-head">
+          <div class="compat-group-left">
+            <button class="compat-group-toggle" type="button" data-toggle-group-collapse="${escapeHtml(sec.id)}">
+              <span class="compat-group-chevron" aria-hidden="true">▾</span>
+              ${isMulti ? `<span class="compat-dot"></span>` : ""}
+              <span>${escapeHtml(title)}</span>
+              <span class="count-pill tabular">${sec.items.length}</span>
+            </button>
+            ${isMulti ? renderCompatGroupSpecsHtml(sec.grp) : subHint}
+          </div>
+          <div class="compat-group-right">
+            <span class="compat-group-stats tabular">${escapeHtml(statBits.join(" · "))}</span>
+            ${
+              selectableCount > 0
+                ? `<button class="btn btn-ghost btn-xs" type="button" data-select-group="${escapeHtml(sec.id)}">${escapeHtml(t("groupSelectBtn"))}</button>`
+                : ""
+            }
+            ${
+              isMulti && mergeableCount >= 2
+                ? `<button class="btn btn-secondary btn-xs" type="button" data-merge-group="${escapeHtml(sec.id)}">${escapeHtml(t("groupMergeBtn", mergeableCount))}</button>`
+                : ""
+            }
+          </div>
+        </div>
+        ${bodyHtml}
+      </section>
+    `;
+  }
+
+  function renderGroupFilterChip(compatCtx) {
+    if (!els.activeGroupFilterChip) return;
+    if (!state.groupFilterKey) {
+      els.activeGroupFilterChip.classList.add("hidden");
+      els.activeGroupFilterChip.innerHTML = "";
+      els.activeGroupFilterChip.removeAttribute("style");
+      return;
+    }
+    const grp = compatCtx.groupsByKey.get(state.groupFilterKey);
+    if (!grp) {
+      state.groupFilterKey = null;
+      els.activeGroupFilterChip.classList.add("hidden");
+      els.activeGroupFilterChip.innerHTML = "";
+      els.activeGroupFilterChip.removeAttribute("style");
+      return;
+    }
+    if (grp.palette) {
+      els.activeGroupFilterChip.style.setProperty("--grp-accent", grp.palette.accent);
+      els.activeGroupFilterChip.style.setProperty("--grp-bg", grp.palette.bg);
+      els.activeGroupFilterChip.style.setProperty("--grp-border", grp.palette.border);
+      els.activeGroupFilterChip.style.setProperty("--grp-text", grp.palette.text);
+    }
+    const label = grp.isMulti ? `${t("groupName", grp.index)} (${grp.count})` : t("groupSoloLabel");
+    els.activeGroupFilterChip.innerHTML = `
+      <span class="compat-dot"></span>
+      <span>${escapeHtml(label)}</span>
+      <button class="group-filter-clear" type="button" data-clear-group-filter aria-label="Clear filter">&times;</button>
+    `;
+    els.activeGroupFilterChip.classList.remove("hidden");
+  }
+
   function renderVideoList() {
     updateCounts();
     updateSelectionBar();
 
-    els.videoList.className = state.layout === "table" ? "video-table" : "video-grid";
+    if (els.groupByCompatBtn) {
+      els.groupByCompatBtn.classList.toggle("is-active", state.groupByCompat);
+    }
 
-    const list = sortedFilteredVideos();
+    const base = baseFilteredVideos();
+    const compatCtx = buildCompatContext(base);
+    const list = sortedFilteredVideos(compatCtx);
+    renderGroupFilterChip(compatCtx);
+
     if (!list.length) {
+      els.videoList.className = state.layout === "table" ? "video-table" : "video-grid";
       els.videoList.innerHTML = `
         <div class="empty-state">
           <p class="empty-title">${escapeHtml(state.videos.length ? t("emptyFilterTitle") : t("emptyInitialTitle"))}</p>
@@ -1688,10 +2305,83 @@
     }
 
     const mergeKeys = new Set(state.mergeTimeline.map((x) => x.key));
+    const refMedia = getMergeReferenceMedia();
+
+    if (state.groupByCompat && !state.groupFilterKey) {
+      const sections = buildGroupedSections(list, compatCtx);
+      els.videoList.className = "video-groups-wrap";
+      els.videoList.innerHTML = sections
+        .map((sec) => renderCompatGroupHtml(sec, mergeKeys, compatCtx, refMedia))
+        .join("");
+      return;
+    }
+
+    els.videoList.className = state.layout === "table" ? "video-table" : "video-grid";
     els.videoList.innerHTML =
       state.layout === "table"
-        ? list.map((v) => renderTableRowHtml(v, mergeKeys)).join("")
-        : list.map((v) => renderGridCardHtml(v, mergeKeys)).join("");
+        ? list.map((v) => renderTableRowHtml(v, mergeKeys, compatCtx, refMedia)).join("")
+        : list.map((v) => renderGridCardHtml(v, mergeKeys, compatCtx, refMedia)).join("");
+  }
+
+  function selectGroupSection(sectionId) {
+    const base = baseFilteredVideos();
+    const compatCtx = buildCompatContext(base);
+    const list = sortedFilteredVideos(compatCtx);
+    const sections = buildGroupedSections(list, compatCtx);
+    const sec = sections.find((s) => s.id === sectionId);
+    if (!sec) return;
+    for (const v of sec.items) {
+      if (isSelectable(v)) state.selected.add(v.id);
+    }
+    renderVideoList();
+  }
+
+  function mergeCompatGroup(groupKey) {
+    const base = baseFilteredVideos();
+    const compatCtx = buildCompatContext(base);
+    const grp = compatCtx.groupsByKey.get(groupKey);
+    if (!grp) return;
+    const targets = base
+      .filter((v) => compatCtx.videoKeyById.get(v.id) === groupKey && v.exists_on_disk && !v.is_recording)
+      .sort((a, b) => (a.mtime || 0) - (b.mtime || 0));
+    if (targets.length < 2) return;
+
+    // If current merge timeline has clips incompatible with this group, start fresh for lossless copy
+    const refMedia = getMergeReferenceMedia();
+    if (refMedia && targets[0].media_info) {
+      const check = compareMediaForCopy(targets[0].media_info, refMedia, "mkv");
+      if (check.status === "mismatch") {
+        state.mergeTimeline = [];
+        state.mergeProbeResult = null;
+        els.mergeFilenameInput.value = "";
+      }
+    }
+
+    if (!grp.mp4CopyOk && state.mergeContainer === "mp4") {
+      setMergeContainerUI("mkv", false);
+    }
+
+    let added = 0;
+    for (const video of targets) {
+      if (state.mergeTimeline.some((it) => it.key === video.path)) continue;
+      const stem = video.filename.replace(/\.[^.]+$/, "");
+      state.mergeTimeline.push({
+        key: video.path,
+        video_id: video.id ?? null,
+        path: video.path,
+        filename: video.filename,
+        size: video.size || 0,
+        mtime: video.mtime || 0,
+        chapter_title: stem,
+        probed: video.media_info || null,
+      });
+      added += 1;
+    }
+
+    suggestOutputFilename();
+    setMergeDrawerOpen(true);
+    scheduleMergeProbe();
+    toast(t("toastGroupAddedToMerge", added || targets.length));
   }
 
   async function refreshVideos() {
@@ -1768,6 +2458,7 @@
       btn.classList.toggle("active", btn.dataset.container === state.mergeContainer);
     });
     if (reprobe && state.mergeTimeline.length > 0) {
+      renderVideoList();
       scheduleMergeProbe();
     }
   }
@@ -1902,6 +2593,7 @@
       state.mergeProbing = false;
       renderMergeTimeline();
       renderMergeAnalysis();
+      renderVideoList();
       updateMergeButtonState();
     }
   }
@@ -2453,6 +3145,17 @@
     } catch (_) {}
   });
 
+  if (els.groupByCompatBtn) {
+    els.groupByCompatBtn.addEventListener("click", () => {
+      state.groupByCompat = !state.groupByCompat;
+      localStorage.setItem("studio_t58_group_compat", state.groupByCompat ? "1" : "0");
+      if (state.groupByCompat) {
+        state.groupFilterKey = null;
+      }
+      renderVideoList();
+    });
+  }
+
   els.settingsBtn.addEventListener("click", () => openSettingsModal("youtube"));
 
   els.settingsPickMergeDirBtn.addEventListener("click", async () => {
@@ -2869,7 +3572,7 @@
     if (!cb || cb.disabled) return;
     const id = Number(cb.dataset.selectId);
     const checked = cb.checked;
-    const visibleList = sortedFilteredVideos();
+    const visibleList = displayedVideos();
 
     if (e.shiftKey && state.lastSelectedId !== null && state.lastSelectedId !== id) {
       const a = visibleList.findIndex((v) => v.id === state.lastSelectedId);
@@ -2907,6 +3610,44 @@
       } catch (err) {
         toast(err.message, true);
       }
+      return;
+    }
+
+    const filterGroupBtn = e.target.closest("[data-filter-group]");
+    if (filterGroupBtn) {
+      const key = filterGroupBtn.dataset.filterGroup;
+      state.groupFilterKey = state.groupFilterKey === key ? null : key;
+      state.lastSelectedId = null;
+      renderVideoList();
+      return;
+    }
+
+    const clearGroupBtn = e.target.closest("[data-clear-group-filter]");
+    if (clearGroupBtn) {
+      state.groupFilterKey = null;
+      state.lastSelectedId = null;
+      renderVideoList();
+      return;
+    }
+
+    const toggleCollapseBtn = e.target.closest("[data-toggle-group-collapse]");
+    if (toggleCollapseBtn) {
+      const secId = toggleCollapseBtn.dataset.toggleGroupCollapse;
+      if (state.collapsedGroups.has(secId)) state.collapsedGroups.delete(secId);
+      else state.collapsedGroups.add(secId);
+      renderVideoList();
+      return;
+    }
+
+    const selectGroupBtn = e.target.closest("[data-select-group]");
+    if (selectGroupBtn) {
+      selectGroupSection(selectGroupBtn.dataset.selectGroup);
+      return;
+    }
+
+    const mergeGroupBtn = e.target.closest("[data-merge-group]");
+    if (mergeGroupBtn) {
+      mergeCompatGroup(mergeGroupBtn.dataset.mergeGroup);
       return;
     }
 
@@ -3124,6 +3865,7 @@
       }
       updateQualityFieldVisibility();
 
+      state.lastProbeRevision = Number(snap.merge?.probe?.revision || 0);
       applySnapshot(snap);
       await refreshVideos();
       connectSSE();

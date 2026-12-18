@@ -218,8 +218,19 @@
               <button id="selectAllVisibleBtn" class="btn btn-ghost btn-xs" type="button" data-i18n="selectAllVisible">Select all</button>
               <button id="clearSelectionBtn" class="btn btn-ghost btn-xs hidden" type="button" data-i18n="clearSelection">Clear selection</button>
               <span id="selectionSummary" class="selection-summary tabular" data-i18n="shiftSelectHint">Shift+click selects a range</span>
+              <span id="activeGroupFilterChip" class="group-filter-chip hidden"></span>
             </div>
             <div class="selection-right">
+              <span id="probeProgressPill" class="probe-pill hidden tabular"></span>
+              <button id="groupByCompatBtn" class="btn btn-ghost btn-xs group-toggle-btn" type="button" data-i18n-title="groupByCompatHint" title="Group videos that can be merged without re-encoding">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+                  <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+                  <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+                  <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+                </svg>
+                <span data-i18n="groupByCompatLabel">Lossless groups</span>
+              </button>
               <label class="checkbox-inline compact-toggle" data-i18n-title="onlyUnuploadedHint" title="Show only unuploaded videos in the main list (uploaded videos stay in the Uploaded tab)">
                 <input id="hideCompletedCheckbox" class="ui-check" type="checkbox" checked />
                 <span data-i18n="onlyUnuploadedLabel">Unuploaded only</span>

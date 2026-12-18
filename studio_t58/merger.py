@@ -12,6 +12,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -283,6 +284,36 @@ def probe_video(file_path: Path, ffprobe_bin: str) -> dict[str, Any]:
         "audio_channels": int(a_stream.get("channels") or 0) if a_stream else 0,
         "probed_mtime": stat.st_mtime,
         "probed_size": stat.st_size,
+    }
+
+
+def compute_compat_signature(media_info: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Compute a lossless stream-copy compatibility signature matching analyze_merge_compatibility."""
+    if not media_info or not isinstance(media_info, dict):
+        return None
+    v_codec = str(media_info.get("video_codec") or "").strip().lower()
+    width = int(media_info.get("width") or 0)
+    height = int(media_info.get("height") or 0)
+    if not v_codec or width <= 0 or height <= 0:
+        return None
+
+    pix_fmt = str(media_info.get("pix_fmt") or "").strip().lower()
+    fps_val = float(media_info.get("fps") or 0.0)
+    fps_bucket = int(round(fps_val)) if fps_val > 0 else 0
+    has_audio = bool(media_info.get("has_audio"))
+    a_codec = str(media_info.get("audio_codec") or "").strip().lower() if has_audio else ""
+    a_rate = int(media_info.get("audio_sample_rate") or 0) if has_audio else 0
+    a_chans = int(media_info.get("audio_channels") or 0) if has_audio else 0
+
+    audio_part = f"{a_codec}:{a_rate}:{a_chans}" if has_audio else "noaudio"
+    key = f"{v_codec}|{width}x{height}|{pix_fmt}|{fps_bucket}|{audio_part}"
+    mp4_copy_ok = v_codec in MP4_COMPAT_VIDEO and (
+        not has_audio or not a_codec or a_codec in MP4_COMPAT_AUDIO
+    )
+    return {
+        "key": key,
+        "fps_bucket": fps_bucket,
+        "mp4_copy_ok": mp4_copy_ok,
     }
 
 
@@ -644,6 +675,17 @@ class MergeManager:
         self._cancel_event = threading.Event()
         self._listeners: list[Callable[[], None]] = []
 
+        # Background catalog ffprobe state
+        self._probe_stop = threading.Event()
+        self._probe_thread: threading.Thread | None = None
+        self._probe_failed: set[tuple[int, int, int]] = set()
+        self._probe_state: dict[str, Any] = {
+            "running": False,
+            "done": 0,
+            "total": 0,
+            "revision": 0,
+        }
+
         self.db.reset_interrupted_merges()
 
     def subscribe(self, callback: Callable[[], None]) -> Callable[[], None]:
@@ -686,11 +728,148 @@ class MergeManager:
         caps = self.get_capabilities(refresh=False)
         with self._lock:
             active_copy = dict(self._active) if self._active is not None else None
+            probe_copy = dict(self._probe_state)
         return {
             "ffmpeg": caps.to_dict(),
             "active": active_copy,
             "is_rendering": active_copy is not None,
+            "probe": probe_copy,
         }
+
+    def schedule_catalog_probe(
+        self,
+        rows: list[dict[str, Any]] | None = None,
+        *,
+        force: bool = False,
+    ) -> dict[str, Any]:
+        """Start background ffprobe for unprobed on-disk catalog videos (non-blocking)."""
+        if self._probe_stop.is_set():
+            return self.live_state()["probe"]
+
+        caps = self.get_capabilities(refresh=False)
+        if not caps.available or not caps.ffprobe_bin:
+            return self.live_state()["probe"]
+
+        with self._lock:
+            if self._probe_state["running"]:
+                return dict(self._probe_state)
+            if force:
+                self._probe_failed.clear()
+
+        candidates = rows if rows is not None else self.db.list_videos()
+        pending: list[tuple[int, Path, int, float]] = []
+        for row in candidates:
+            if row.get("local_deleted") or row.get("is_recording"):
+                continue
+            p = Path(row["path"])
+            if not p.is_file():
+                continue
+            try:
+                st = p.stat()
+            except OSError:
+                continue
+
+            vid = int(row["id"])
+            fail_key = (vid, st.st_size, int(st.st_mtime))
+            if not force and fail_key in self._probe_failed:
+                continue
+
+            cached = None
+            raw_mi = row.get("media_info")
+            if isinstance(raw_mi, dict):
+                cached = raw_mi
+            elif row.get("media_info_json"):
+                try:
+                    cached = json.loads(row["media_info_json"])
+                except (ValueError, TypeError):
+                    cached = None
+
+            if (
+                not force
+                and cached
+                and cached.get("probed_size") == st.st_size
+                and abs(float(cached.get("probed_mtime") or 0) - st.st_mtime) < 1.0
+                and cached.get("video_codec")
+            ):
+                continue
+
+            pending.append((vid, p, st.st_size, st.st_mtime))
+
+        if not pending:
+            return self.live_state()["probe"]
+
+        with self._lock:
+            if self._probe_state["running"]:
+                return dict(self._probe_state)
+            self._probe_state["running"] = True
+            self._probe_state["done"] = 0
+            self._probe_state["total"] = len(pending)
+            ffprobe_bin = caps.ffprobe_bin
+            worker = threading.Thread(
+                target=self._run_catalog_probe,
+                args=(pending, ffprobe_bin),
+                name="catalog-ffprobe",
+                daemon=True,
+            )
+            self._probe_thread = worker
+            snapshot = dict(self._probe_state)
+
+        self._notify()
+        worker.start()
+        return snapshot
+
+    def _run_catalog_probe(
+        self,
+        pending: list[tuple[int, Path, int, float]],
+        ffprobe_bin: str,
+    ) -> None:
+        last_notify = time.time()
+        updated_any = False
+
+        def _probe_one(item: tuple[int, Path, int, float]) -> tuple[int, int, int, dict[str, Any] | None]:
+            vid, path, sz, mtime = item
+            if self._probe_stop.is_set():
+                return (vid, sz, int(mtime), None)
+            try:
+                info = probe_video(path, ffprobe_bin)
+                return (vid, sz, int(mtime), info)
+            except Exception as exc:
+                logger.debug("Catalog ffprobe skipped %s: %s", path.name, exc)
+                return (vid, sz, int(mtime), None)
+
+        try:
+            with ThreadPoolExecutor(max_workers=4, thread_name_prefix="ffprobe") as pool:
+                futures = [pool.submit(_probe_one, item) for item in pending]
+                for fut in as_completed(futures):
+                    if self._probe_stop.is_set():
+                        break
+                    vid, sz, mtime_int, info = fut.result()
+                    if info is not None:
+                        self.db.update_media_info(vid, info.get("duration_sec"), info)
+                        updated_any = True
+                    else:
+                        with self._lock:
+                            self._probe_failed.add((vid, sz, mtime_int))
+
+                    should_notify = False
+                    with self._lock:
+                        self._probe_state["done"] += 1
+                        now = time.time()
+                        if (now - last_notify) >= 0.45:
+                            last_notify = now
+                            if updated_any:
+                                self._probe_state["revision"] += 1
+                                updated_any = False
+                            should_notify = True
+                    if should_notify:
+                        self._notify()
+        finally:
+            with self._lock:
+                self._probe_state["running"] = False
+                if updated_any:
+                    self._probe_state["revision"] += 1
+                self._probe_thread = None
+            self._notify()
 
     def get_or_probe_clip(
         self, path: Path, video_id: int | None = None
@@ -931,6 +1110,7 @@ class MergeManager:
         return True
 
     def shutdown(self) -> None:
+        self._probe_stop.set()
         self.cancel_active()
 
     def delete_merge_sources(

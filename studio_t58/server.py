@@ -25,7 +25,7 @@ from studio_t58.db import Database
 from studio_t58.fs_utils import open_in_system_player, reveal_in_file_manager
 from studio_t58.kinopoisk import KinopoiskClient, KinopoiskError
 from studio_t58.manager import UploadManager
-from studio_t58.merger import MergeManager
+from studio_t58.merger import MergeManager, compute_compat_signature
 from studio_t58.scanner import VIDEO_EXTENSIONS, sanitize_title, scan_folder
 from studio_t58.thumbnails import ThumbnailCache
 
@@ -313,6 +313,7 @@ def create_app(
             else:
                 out["media_info"] = None
             out.pop("media_info_json", None)
+            out["compat"] = compute_compat_signature(out["media_info"])
 
             mjid = out.get("merge_job_id")
             if mjid and int(mjid) in merge_map:
@@ -335,7 +336,13 @@ def create_app(
         cfg = app_config.get()
         root = Path(cfg.watch_folder).expanduser().resolve() if cfg.watch_folder else None
         rows = enrich_videos(app_db.list_videos(), root)
+        app_merger.schedule_catalog_probe(rows)
         return {"folder": cfg.watch_folder, "videos": rows}
+
+    @app.post("/api/videos/probe")
+    async def post_probe_videos(force: bool = False) -> dict[str, Any]:
+        probe = app_merger.schedule_catalog_probe(force=force)
+        return {"probe": probe}
 
     @app.post("/api/scan")
     async def post_scan(req: ScanRequest) -> dict[str, Any]:
@@ -358,7 +365,9 @@ def create_app(
             f"Просканирована папка: {resolved_folder} (файлов: {len(videos)})",
         )
         root = Path(resolved_folder)
-        return {"folder": resolved_folder, "videos": enrich_videos(videos, root)}
+        enriched = enrich_videos(videos, root)
+        app_merger.schedule_catalog_probe(enriched)
+        return {"folder": resolved_folder, "videos": enriched}
 
     @app.post("/api/pick-folder")
     async def post_pick_folder(req: PickFolderRequest | None = None) -> dict[str, str]:
@@ -413,6 +422,7 @@ def create_app(
         )
         if ffmpeg_changed:
             await asyncio.to_thread(app_merger.get_capabilities, True)
+            app_merger.schedule_catalog_probe()
         app_manager.notify_config_changed()
         return serialize_config(updated)
 

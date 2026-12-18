@@ -382,3 +382,97 @@ def test_delete_unuploaded_and_batch_delete_with_active_guard(tmp_path):
             assert db.get_video(orphan["id"]) is None
     finally:
         manager.shutdown()
+
+
+def test_videos_api_returns_compat_signature_and_probe_endpoint(tmp_path):
+    paths = AppPaths.from_root(tmp_path / "app")
+    cfg = ConfigStore(paths.config_file)
+    db = Database(paths.db_file)
+    auth = FakeAuth(tmp_path)
+    manager = UploadManager(
+        db=db,
+        config_store=cfg,
+        auth=auth,
+        uploader_factory=lambda chunk_bytes: FakeUploader(),
+    )
+    app = create_app(paths=paths, db=db, config_store=cfg, auth=auth, manager=manager)
+
+    videos_dir = tmp_path / "videos"
+    videos_dir.mkdir()
+    old_t = time.time() - 600
+    f1 = videos_dir / "clip_a.mp4"
+    f2 = videos_dir / "clip_b.mp4"
+    f3 = videos_dir / "clip_c.mp4"
+    for f in (f1, f2, f3):
+        f.write_bytes(b"v" * 200)
+        os.utime(f, (old_t, old_t))
+
+    r1 = db.upsert_scanned_file(str(f1), f1.name, "clip_a", 200, old_t)
+    r2 = db.upsert_scanned_file(str(f2), f2.name, "clip_b", 200, old_t)
+    r3 = db.upsert_scanned_file(str(f3), f3.name, "clip_c", 200, old_t)
+
+    db.update_media_info(
+        r1["id"],
+        120.0,
+        {
+            "video_codec": "h264",
+            "width": 1920,
+            "height": 1080,
+            "fps": 60.0,
+            "pix_fmt": "yuv420p",
+            "has_audio": True,
+            "audio_codec": "aac",
+            "audio_sample_rate": 48000,
+            "audio_channels": 2,
+            "probed_size": 200,
+            "probed_mtime": old_t,
+        },
+    )
+    db.update_media_info(
+        r2["id"],
+        95.0,
+        {
+            "video_codec": "h264",
+            "width": 1920,
+            "height": 1080,
+            "fps": 59.94,
+            "pix_fmt": "yuv420p",
+            "has_audio": True,
+            "audio_codec": "aac",
+            "audio_sample_rate": 48000,
+            "audio_channels": 2,
+            "probed_size": 200,
+            "probed_mtime": old_t,
+        },
+    )
+    db.update_media_info(
+        r3["id"],
+        60.0,
+        {
+            "video_codec": "hevc",
+            "width": 2560,
+            "height": 1440,
+            "fps": 30.0,
+            "pix_fmt": "yuv420p",
+            "has_audio": True,
+            "audio_codec": "aac",
+            "audio_sample_rate": 48000,
+            "audio_channels": 2,
+            "probed_size": 200,
+            "probed_mtime": old_t,
+        },
+    )
+
+    try:
+        with TestClient(app) as client:
+            vids = {v["filename"]: v for v in client.get("/api/videos").json()["videos"]}
+            assert vids["clip_a.mp4"]["compat"]["key"] == vids["clip_b.mp4"]["compat"]["key"]
+            assert vids["clip_a.mp4"]["compat"]["key"] != vids["clip_c.mp4"]["compat"]["key"]
+            assert vids["clip_a.mp4"]["compat"]["mp4_copy_ok"] is True
+
+            probe_resp = client.post("/api/videos/probe", json={"force": False})
+            assert probe_resp.status_code == 200
+            assert "probe" in probe_resp.json()
+            assert "running" in probe_resp.json()["probe"]
+    finally:
+        manager.shutdown()
