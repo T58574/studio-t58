@@ -78,7 +78,7 @@ def scan_folder(
             continue
 
         resolved = str(entry.resolve())
-        seen_paths.add(resolved)
+        seen_paths.add(os.path.normcase(resolved))
         row = db.upsert_scanned_file(
             path=resolved,
             filename=entry.name,
@@ -96,30 +96,32 @@ def scan_folder(
 
     # Clean up stale 'new' ghost records in this folder that were renamed or removed outside the app.
     folder_prefix = str(root) + os.sep
+    norm_prefix = os.path.normcase(folder_prefix)
     db.prune_missing_new_videos(folder_prefix=folder_prefix)
 
-    # Also include already uploaded/deleted/merged records that belong to this folder
-    # so the user can see their archive history inside the scanned folder.
+    # Include uploaded / active-upload archive records belonging to this folder.
+    # Unuploaded files (including moved merges) that no longer exist on disk are omitted.
     for existing in db.list_videos():
-        if existing["path"] in seen_paths:
+        norm_existing = os.path.normcase(existing["path"])
+        if norm_existing in seen_paths:
             continue
-        if existing["path"].startswith(folder_prefix):
-            p = Path(existing["path"])
-            exists = p.exists()
-            has_history = (
-                existing["status"] != STATUS_NEW
-                or bool(existing.get("local_deleted"))
-                or bool(existing.get("merge_job_id"))
-            )
-            if not exists and not has_history:
+        if not norm_existing.startswith(norm_prefix):
+            continue
+        if not recursive:
+            rel_norm = norm_existing[len(norm_prefix) :]
+            if os.sep in rel_norm or "/" in rel_norm:
                 continue
-            existing["exists_on_disk"] = exists
-            existing["is_recording"] = False
-            try:
-                existing["rel_path"] = str(p.relative_to(root))
-            except ValueError:
-                existing["rel_path"] = existing["filename"]
-            discovered.append(existing)
+        p = Path(existing["path"])
+        exists = p.exists()
+        if not exists and existing["status"] == STATUS_NEW:
+            continue
+        existing["exists_on_disk"] = exists
+        existing["is_recording"] = False
+        try:
+            existing["rel_path"] = str(p.relative_to(root))
+        except ValueError:
+            existing["rel_path"] = existing["filename"]
+        discovered.append(existing)
 
     discovered.sort(key=lambda r: (r["mtime"], r["id"]), reverse=True)
     return discovered

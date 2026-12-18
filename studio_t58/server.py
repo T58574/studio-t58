@@ -7,6 +7,7 @@ import base64
 import hashlib
 import json
 import logging
+import os
 import re
 import time
 import webbrowser
@@ -22,7 +23,7 @@ from pydantic import BaseModel, Field
 
 from studio_t58.auth import AuthError, YouTubeAuth
 from studio_t58.config import AppPaths, ConfigStore
-from studio_t58.db import Database
+from studio_t58.db import STATUS_NEW, STATUS_QUEUED, STATUS_UPLOADING, Database
 from studio_t58.fs_utils import open_in_system_player, reveal_in_file_manager
 from studio_t58.kinopoisk import KinopoiskClient, KinopoiskError
 from studio_t58.manager import UploadManager
@@ -347,12 +348,43 @@ def create_app(
     async def get_state() -> dict[str, Any]:
         return await asyncio.to_thread(build_snapshot)
 
+    def _path_in_folder(path_str: str, root: Path, recursive: bool) -> bool:
+        norm_p = os.path.normcase(path_str)
+        norm_root = os.path.normcase(str(root))
+        prefix = norm_root if norm_root.endswith(os.sep) else norm_root + os.sep
+        if not norm_p.startswith(prefix):
+            return False
+        if not recursive:
+            rel = norm_p[len(prefix) :]
+            return os.sep not in rel and "/" not in rel
+        return True
+
     @app.get("/api/videos")
     async def get_videos() -> dict[str, Any]:
         def _load() -> tuple[str, list[dict[str, Any]]]:
             cfg = app_config.get()
             root = Path(cfg.watch_folder).expanduser().resolve() if cfg.watch_folder else None
-            rows = enrich_videos(app_db.list_videos(), root)
+            all_rows = app_db.list_videos()
+            filtered: list[dict[str, Any]] = []
+            for row in all_rows:
+                status = row.get("status")
+                is_active_upload = status in (STATUS_QUEUED, STATUS_UPLOADING)
+                if root is not None and not is_active_upload:
+                    if not _path_in_folder(row["path"], root, bool(cfg.recursive_scan)):
+                        continue
+                exists = (
+                    Path(row["path"]).exists()
+                    if not row.get("local_deleted")
+                    else False
+                )
+                # Hide moved/missing unuploaded files (including moved merges) instead of showing dead cards.
+                if not exists and status == STATUS_NEW:
+                    continue
+                item = dict(row)
+                item["exists_on_disk"] = exists
+                filtered.append(item)
+
+            rows = enrich_videos(filtered, root)
             app_merger.schedule_catalog_probe(rows)
             return cfg.watch_folder, rows
 

@@ -557,3 +557,84 @@ def test_videos_api_exposes_merged_into_for_completed_merge_sources(tmp_path):
             assert state_payload["thumbs"] == {"active": 0, "queued": 0}
     finally:
         manager.shutdown()
+
+
+def test_videos_api_scopes_to_active_folder_and_hides_moved_unuploaded_merges(tmp_path):
+    from studio_t58.db import MERGE_STATUS_DONE
+
+    paths = AppPaths.from_root(tmp_path / "app")
+    cfg = ConfigStore(paths.config_file)
+    db = Database(paths.db_file)
+    auth = FakeAuth(tmp_path)
+    manager = UploadManager(
+        db=db,
+        config_store=cfg,
+        auth=auth,
+        uploader_factory=lambda chunk_bytes: FakeUploader(),
+    )
+    app = create_app(paths=paths, db=db, config_store=cfg, auth=auth, manager=manager)
+
+    old_t = time.time() - 600
+    dir_a = tmp_path / "folder_a"
+    dir_b = tmp_path / "folder_b"
+    dir_a.mkdir()
+    dir_b.mkdir()
+
+    a_clip = dir_a / "a_clip.mp4"
+    a_merged = dir_a / "a_merged.mkv"
+    b_clip = dir_b / "b_clip.mp4"
+    for f in (a_clip, a_merged, b_clip):
+        f.write_bytes(b"v" * 200)
+        os.utime(f, (old_t, old_t))
+
+    r_a = db.upsert_scanned_file(str(a_clip), a_clip.name, "a_clip", 200, old_t)
+    job = db.create_merge_job(
+        output_path=str(a_merged),
+        output_filename=a_merged.name,
+        title="A Merged",
+        mode="auto",
+        container="mkv",
+        quality="balanced",
+        parts=[
+            {
+                "source_video_id": r_a["id"],
+                "source_filename": a_clip.name,
+                "source_path": str(a_clip),
+                "source_size": 200,
+                "duration_sec": 30.0,
+                "start_offset_sec": 0.0,
+                "chapter_title": "A",
+            }
+        ],
+        total_duration_sec=30.0,
+    )
+    db.register_merged_video(
+        job_id=job["id"],
+        path=str(a_merged),
+        filename=a_merged.name,
+        title="A Merged",
+        size=200,
+        mtime=old_t,
+        duration_sec=30.0,
+    )
+    db.update_merge_job_status(job["id"], MERGE_STATUS_DONE, effective_mode="copy", completed=True)
+
+    try:
+        with TestClient(app) as client:
+            # 1. Scan folder A -> both a_clip and a_merged are visible
+            r1 = client.post("/api/scan", json={"folder": str(dir_a)})
+            assert {v["filename"] for v in r1.json()["videos"]} == {"a_clip.mp4", "a_merged.mkv"}
+
+            # 2. Manually move merged file out of folder A -> no dead "file missing" card
+            moved_dest = tmp_path / "elsewhere.mkv"
+            a_merged.rename(moved_dest)
+            r2 = client.post("/api/scan", json={"folder": str(dir_a)})
+            assert {v["filename"] for v in r2.json()["videos"]} == {"a_clip.mp4"}
+            assert {v["filename"] for v in client.get("/api/videos").json()["videos"]} == {"a_clip.mp4"}
+
+            # 3. Switch to folder B -> only folder B videos appear, never folder A leftovers
+            r3 = client.post("/api/scan", json={"folder": str(dir_b)})
+            assert {v["filename"] for v in r3.json()["videos"]} == {"b_clip.mp4"}
+            assert {v["filename"] for v in client.get("/api/videos").json()["videos"]} == {"b_clip.mp4"}
+    finally:
+        manager.shutdown()
