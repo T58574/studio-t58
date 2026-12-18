@@ -476,3 +476,83 @@ def test_videos_api_returns_compat_signature_and_probe_endpoint(tmp_path):
             assert "running" in probe_resp.json()["probe"]
     finally:
         manager.shutdown()
+
+
+def test_videos_api_exposes_merged_into_for_completed_merge_sources(tmp_path):
+    from studio_t58.db import MERGE_STATUS_DONE
+
+    paths = AppPaths.from_root(tmp_path / "app")
+    cfg = ConfigStore(paths.config_file)
+    db = Database(paths.db_file)
+    auth = FakeAuth(tmp_path)
+    manager = UploadManager(
+        db=db,
+        config_store=cfg,
+        auth=auth,
+        uploader_factory=lambda chunk_bytes: FakeUploader(),
+    )
+    app = create_app(paths=paths, db=db, config_store=cfg, auth=auth, manager=manager)
+
+    src1 = tmp_path / "a.mp4"
+    src2 = tmp_path / "b.mp4"
+    solo = tmp_path / "solo.mp4"
+    merged = tmp_path / "ab_merged.mkv"
+    for f in (src1, src2, solo, merged):
+        f.write_bytes(b"v" * 200)
+
+    r1 = db.upsert_scanned_file(str(src1), src1.name, "a", 200, 10.0)
+    r2 = db.upsert_scanned_file(str(src2), src2.name, "b", 200, 20.0)
+    r_solo = db.upsert_scanned_file(str(solo), solo.name, "solo", 200, 25.0)
+
+    job = db.create_merge_job(
+        output_path=str(merged),
+        output_filename=merged.name,
+        title="AB Merged",
+        mode="auto",
+        container="mkv",
+        quality="balanced",
+        parts=[
+            {
+                "source_video_id": r1["id"],
+                "source_filename": src1.name,
+                "source_path": str(src1),
+                "source_size": 200,
+                "duration_sec": 30.0,
+                "start_offset_sec": 0.0,
+                "chapter_title": "A",
+            },
+            {
+                "source_video_id": r2["id"],
+                "source_filename": src2.name,
+                "source_path": str(src2),
+                "source_size": 200,
+                "duration_sec": 40.0,
+                "start_offset_sec": 30.0,
+                "chapter_title": "B",
+            },
+        ],
+        total_duration_sec=70.0,
+    )
+    m_row = db.register_merged_video(
+        job_id=job["id"],
+        path=str(merged),
+        filename=merged.name,
+        title="AB Merged",
+        size=200,
+        mtime=30.0,
+        duration_sec=70.0,
+    )
+    db.update_merge_job_status(job["id"], MERGE_STATUS_DONE, effective_mode="copy", completed=True)
+
+    try:
+        with TestClient(app) as client:
+            vids = {v["id"]: v for v in client.get("/api/videos").json()["videos"]}
+            assert vids[r1["id"]]["merged_into"]["output_video_id"] == m_row["id"]
+            assert vids[r2["id"]]["merged_into"]["output_filename"] == "ab_merged.mkv"
+            assert vids[r_solo["id"]]["merged_into"] is None
+            assert vids[m_row["id"]]["merged_into"] is None
+
+            state_payload = client.get("/api/state").json()
+            assert "last_result" in state_payload["merge"]
+    finally:
+        manager.shutdown()

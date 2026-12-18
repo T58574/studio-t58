@@ -109,6 +109,9 @@
       <div id="activeMergeCard" class="active-card"></div>
     </section>
 
+    <!-- Last Merge Result Banner (clear post-merge status & actions) -->
+    <section id="lastMergeBanner" class="panel merge-result-banner hidden" aria-live="polite"></section>
+
     <!-- Global Active Uploads Panel -->
     <section id="activeSection" class="panel active-panel hidden">
       <div class="panel-head">
@@ -303,6 +306,18 @@
               </div>
             </div>
 
+            <div class="field">
+              <label for="mergeModeSelect" data-i18n="mergeModeLabel">Render engine</label>
+              <select id="mergeModeSelect" class="input input-sm">
+                <option value="auto" data-i18n="modeAuto">Auto (Lossless copy if compatible)</option>
+                <option value="copy" data-i18n="modeCopy">Lossless Copy (no re-encode)</option>
+                <option value="av1_amf" data-i18n="modeAv1Amf">GPU · AMD AV1 (RX 7800 XT)</option>
+                <option value="hevc_amf" data-i18n="modeHevcAmf">GPU · AMD HEVC (H.265)</option>
+                <option value="h264_amf" data-i18n="modeH264Amf">GPU · AMD H.264</option>
+                <option value="libx264" data-i18n="modeCpu">CPU · H.264 (libx264)</option>
+              </select>
+            </div>
+
             <div class="merge-form-row-2">
               <div class="field">
                 <label data-i18n="mergeContainerLabel">Container</label>
@@ -320,18 +335,6 @@
                   <option value="compact" data-i18n="qualCompact">Compact (faster upload)</option>
                 </select>
               </div>
-            </div>
-
-            <div class="field">
-              <label for="mergeModeSelect" data-i18n="mergeModeLabel">Render engine</label>
-              <select id="mergeModeSelect" class="input input-sm">
-                <option value="auto" data-i18n="modeAuto">Auto (Lossless copy if compatible)</option>
-                <option value="copy" data-i18n="modeCopy">Lossless Copy (no re-encode)</option>
-                <option value="av1_amf" data-i18n="modeAv1Amf">GPU · AMD AV1 (RX 7800 XT)</option>
-                <option value="hevc_amf" data-i18n="modeHevcAmf">GPU · AMD HEVC (H.265)</option>
-                <option value="h264_amf" data-i18n="modeH264Amf">GPU · AMD H.264</option>
-                <option value="libx264" data-i18n="modeCpu">CPU · H.264 (libx264)</option>
-              </select>
             </div>
 
             <div class="merge-drawer-checks">

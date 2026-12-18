@@ -685,6 +685,7 @@ class MergeManager:
             "total": 0,
             "revision": 0,
         }
+        self._last_result: dict[str, Any] | None = None
 
         self.db.reset_interrupted_merges()
 
@@ -729,11 +730,13 @@ class MergeManager:
         with self._lock:
             active_copy = dict(self._active) if self._active is not None else None
             probe_copy = dict(self._probe_state)
+            last_result_copy = dict(self._last_result) if self._last_result is not None else None
         return {
             "ffmpeg": caps.to_dict(),
             "active": active_copy,
             "is_rendering": active_copy is not None,
             "probe": probe_copy,
+            "last_result": last_result_copy,
         }
 
     def schedule_catalog_probe(
@@ -1076,6 +1079,7 @@ class MergeManager:
             "fps": 0.0,
             "speed": "",
             "output_size": 0,
+            "throughput_bps": 0.0,
             "eta_seconds": None,
             "started_at": time.time(),
             "cancelling": False,
@@ -1161,7 +1165,6 @@ class MergeManager:
                     continue
             if sid is not None:
                 self.db.mark_local_deleted(int(sid))
-                self.db.set_video_hidden(int(sid), True)
 
         self.db.log_event(
             "info",
@@ -1295,7 +1298,10 @@ class MergeManager:
                         self._active["speed"] = val.strip()
                     elif key == "total_size":
                         try:
-                            self._active["output_size"] = max(0, int(val))
+                            out_sz = max(0, int(val))
+                            self._active["output_size"] = out_sz
+                            elapsed = max(0.25, time.time() - self._active["started_at"])
+                            self._active["throughput_bps"] = round(out_sz / elapsed, 1)
                         except ValueError:
                             pass
                     elif key == "progress":
@@ -1320,6 +1326,19 @@ class MergeManager:
                     completed=True,
                 )
                 self.db.log_event("warn", f"Склейка отменена: {final_path.name}")
+                with self._lock:
+                    self._last_result = {
+                        "job_id": job_id,
+                        "status": MERGE_STATUS_CANCELLED,
+                        "output_filename": final_path.name,
+                        "output_video_id": None,
+                        "effective_mode": effective_mode,
+                        "parts_count": len(clips),
+                        "output_size": 0,
+                        "duration_sec": 0.0,
+                        "error": None,
+                        "finished_at": time.time(),
+                    }
                 return
 
             if rc != 0 or not temp_output.exists():
@@ -1383,6 +1402,19 @@ class MergeManager:
                 f"Склейка готова: {final_path.name} ({len(clips)} ч., {effective_mode})",
                 video_id=int(video_row["id"]),
             )
+            with self._lock:
+                self._last_result = {
+                    "job_id": job_id,
+                    "status": MERGE_STATUS_DONE,
+                    "output_filename": final_path.name,
+                    "output_video_id": int(video_row["id"]),
+                    "effective_mode": effective_mode,
+                    "parts_count": len(clips),
+                    "output_size": stat.st_size,
+                    "duration_sec": round(out_dur, 2),
+                    "error": None,
+                    "finished_at": time.time(),
+                }
         except Exception as exc:
             logger.exception("Merge job %s failed", job_id)
             if temp_output.exists():
@@ -1397,6 +1429,19 @@ class MergeManager:
                 completed=True,
             )
             self.db.log_event("error", f"Ошибка склейки {final_path.name}: {exc}")
+            with self._lock:
+                self._last_result = {
+                    "job_id": job_id,
+                    "status": MERGE_STATUS_FAILED,
+                    "output_filename": final_path.name,
+                    "output_video_id": None,
+                    "effective_mode": effective_mode,
+                    "parts_count": len(clips),
+                    "output_size": 0,
+                    "duration_sec": 0.0,
+                    "error": str(exc),
+                    "finished_at": time.time(),
+                }
         finally:
             shutil.rmtree(tmp_dir, ignore_errors=True)
             with self._lock:

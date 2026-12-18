@@ -36,7 +36,7 @@ class ThumbnailCache:
         self._get_ffmpeg_bin = get_ffmpeg_bin
         self._sem = threading.Semaphore(max(1, max_workers))
         self._locks_guard = threading.Lock()
-        self._key_locks: dict[str, threading.Lock] = {}
+        self._key_locks: dict[str, tuple[threading.Lock, int]] = {}
 
     def _cache_path(self, video_path: Path, mtime: float, size: int) -> Path:
         digest = hashlib.sha256(
@@ -44,13 +44,27 @@ class ThumbnailCache:
         ).hexdigest()[:24]
         return self.thumbs_dir / f"t_{digest}.jpg"
 
-    def _get_key_lock(self, key: str) -> threading.Lock:
+    def _acquire_key_lock(self, key: str) -> threading.Lock:
         with self._locks_guard:
-            lock = self._key_locks.get(key)
-            if lock is None:
+            entry = self._key_locks.get(key)
+            if entry is None:
                 lock = threading.Lock()
-                self._key_locks[key] = lock
+                self._key_locks[key] = (lock, 1)
+            else:
+                lock, refs = entry
+                self._key_locks[key] = (lock, refs + 1)
             return lock
+
+    def _release_key_lock(self, key: str) -> None:
+        with self._locks_guard:
+            entry = self._key_locks.get(key)
+            if entry is None:
+                return
+            lock, refs = entry
+            if refs <= 1:
+                self._key_locks.pop(key, None)
+            else:
+                self._key_locks[key] = (lock, refs - 1)
 
     def get_or_generate(
         self,
@@ -76,61 +90,64 @@ class ThumbnailCache:
         if not ffmpeg_bin:
             return None
 
-        key_lock = self._get_key_lock(out_path.name)
-        with key_lock:
-            if out_path.is_file() and out_path.stat().st_size > 0:
-                return out_path
-
-            with self._sem:
+        key_lock = self._acquire_key_lock(out_path.name)
+        try:
+            with key_lock:
                 if out_path.is_file() and out_path.stat().st_size > 0:
                     return out_path
 
-                self.thumbs_dir.mkdir(parents=True, exist_ok=True)
-                seek_sec = 2.0
-                if duration_sec and duration_sec > 0:
-                    seek_sec = min(max(duration_sec * 0.12, 1.5), 30.0)
-                    if duration_sec < 3.0:
-                        seek_sec = max(0.0, duration_sec * 0.25)
+                with self._sem:
+                    if out_path.is_file() and out_path.stat().st_size > 0:
+                        return out_path
 
-                tmp_path = out_path.with_suffix(".tmp.jpg")
-                attempts = [seek_sec, 0.0] if seek_sec > 0 else [0.0]
-                for ss in attempts:
-                    try:
-                        cmd = [
-                            ffmpeg_bin,
-                            "-hide_banner",
-                            "-loglevel",
-                            "error",
-                            "-y",
-                            "-ss",
-                            f"{ss:.2f}",
-                            "-i",
-                            str(src),
-                            "-frames:v",
-                            "1",
-                            "-vf",
-                            "scale='min(480,iw)':-2",
-                            "-q:v",
-                            "4",
-                            str(tmp_path),
-                        ]
-                        res = subprocess.run(
-                            cmd,
-                            capture_output=True,
-                            timeout=12,
-                            **_subprocess_kwargs(),
-                        )
-                        if res.returncode == 0 and tmp_path.is_file() and tmp_path.stat().st_size > 0:
-                            tmp_path.replace(out_path)
-                            return out_path
-                    except Exception as exc:
-                        logger.debug("Thumbnail extraction failed for %s: %s", src.name, exc)
-                    finally:
-                        if tmp_path.exists():
-                            try:
-                                tmp_path.unlink()
-                            except OSError:
-                                pass
+                    self.thumbs_dir.mkdir(parents=True, exist_ok=True)
+                    seek_sec = 2.0
+                    if duration_sec and duration_sec > 0:
+                        seek_sec = min(max(duration_sec * 0.12, 1.5), 30.0)
+                        if duration_sec < 3.0:
+                            seek_sec = max(0.0, duration_sec * 0.25)
+
+                    tmp_path = out_path.with_suffix(".tmp.jpg")
+                    attempts = [seek_sec, 0.0] if seek_sec > 0 else [0.0]
+                    for ss in attempts:
+                        try:
+                            cmd = [
+                                ffmpeg_bin,
+                                "-hide_banner",
+                                "-loglevel",
+                                "error",
+                                "-y",
+                                "-ss",
+                                f"{ss:.2f}",
+                                "-i",
+                                str(src),
+                                "-frames:v",
+                                "1",
+                                "-vf",
+                                "scale='min(480,iw)':-2",
+                                "-q:v",
+                                "4",
+                                str(tmp_path),
+                            ]
+                            res = subprocess.run(
+                                cmd,
+                                capture_output=True,
+                                timeout=12,
+                                **_subprocess_kwargs(),
+                            )
+                            if res.returncode == 0 and tmp_path.is_file() and tmp_path.stat().st_size > 0:
+                                tmp_path.replace(out_path)
+                                return out_path
+                        except Exception as exc:
+                            logger.debug("Thumbnail extraction failed for %s: %s", src.name, exc)
+                        finally:
+                            if tmp_path.exists():
+                                try:
+                                    tmp_path.unlink()
+                                except OSError:
+                                    pass
+        finally:
+            self._release_key_lock(out_path.name)
         return None
 
     def clear(self) -> int:

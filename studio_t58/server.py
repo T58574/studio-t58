@@ -8,6 +8,7 @@ import hashlib
 import json
 import logging
 import re
+import time
 import webbrowser
 from collections.abc import AsyncGenerator, Callable
 from pathlib import Path
@@ -267,12 +268,23 @@ def create_app(
             "covers_output_dir": cfg.covers_output_dir or str(app_paths.covers_dir),
         }
 
+    auth_cache: dict[str, Any] = {"ts": 0.0, "val": None}
+
+    def get_auth_status_cached(force: bool = False) -> dict[str, Any]:
+        now = time.monotonic()
+        if not force and auth_cache["val"] is not None and (now - auth_cache["ts"]) < 3.0:
+            return auth_cache["val"]
+        val = app_auth.status(fetch_channel=False)
+        auth_cache["val"] = val
+        auth_cache["ts"] = now
+        return val
+
     def build_snapshot() -> dict[str, Any]:
         cfg = app_config.get()
         return {
             "desktop_mode": bool(app.state.desktop_mode),
             "config": serialize_config(cfg),
-            "auth": app_auth.status(fetch_channel=False),
+            "auth": get_auth_status_cached(force=False),
             "quota": app_db.get_quota_info(),
             "stats": app_db.get_stats(),
             "live": app_manager.live_state(),
@@ -286,7 +298,9 @@ def create_app(
         merge_job_ids = [
             int(r["merge_job_id"]) for r in rows if r.get("merge_job_id")
         ]
+        video_ids = [int(r["id"]) for r in rows if r.get("id") is not None]
         merge_map = app_db.get_merge_info_for_videos(merge_job_ids)
+        merged_into_map = app_db.get_merged_into_map(video_ids)
         enriched: list[dict[str, Any]] = []
         for row in rows:
             p = Path(row["path"])
@@ -320,6 +334,7 @@ def create_app(
                 out["merge_info"] = merge_map[int(mjid)]
             else:
                 out["merge_info"] = None
+            out["merged_into"] = merged_into_map.get(int(out["id"])) if out.get("id") is not None else None
             enriched.append(out)
         return enriched
 
@@ -329,19 +344,23 @@ def create_app(
 
     @app.get("/api/state")
     async def get_state() -> dict[str, Any]:
-        return build_snapshot()
+        return await asyncio.to_thread(build_snapshot)
 
     @app.get("/api/videos")
     async def get_videos() -> dict[str, Any]:
-        cfg = app_config.get()
-        root = Path(cfg.watch_folder).expanduser().resolve() if cfg.watch_folder else None
-        rows = enrich_videos(app_db.list_videos(), root)
-        app_merger.schedule_catalog_probe(rows)
-        return {"folder": cfg.watch_folder, "videos": rows}
+        def _load() -> tuple[str, list[dict[str, Any]]]:
+            cfg = app_config.get()
+            root = Path(cfg.watch_folder).expanduser().resolve() if cfg.watch_folder else None
+            rows = enrich_videos(app_db.list_videos(), root)
+            app_merger.schedule_catalog_probe(rows)
+            return cfg.watch_folder, rows
+
+        folder, rows = await asyncio.to_thread(_load)
+        return {"folder": folder, "videos": rows}
 
     @app.post("/api/videos/probe")
     async def post_probe_videos(force: bool = False) -> dict[str, Any]:
-        probe = app_merger.schedule_catalog_probe(force=force)
+        probe = await asyncio.to_thread(app_merger.schedule_catalog_probe, force=force)
         return {"probe": probe}
 
     @app.post("/api/scan")
@@ -365,8 +384,8 @@ def create_app(
             f"Просканирована папка: {resolved_folder} (файлов: {len(videos)})",
         )
         root = Path(resolved_folder)
-        enriched = enrich_videos(videos, root)
-        app_merger.schedule_catalog_probe(enriched)
+        enriched = await asyncio.to_thread(enrich_videos, videos, root)
+        await asyncio.to_thread(app_merger.schedule_catalog_probe, enriched)
         return {"folder": resolved_folder, "videos": enriched}
 
     @app.post("/api/pick-folder")
@@ -435,6 +454,8 @@ def create_app(
         except Exception as exc:
             raise HTTPException(status_code=500, detail=f"Ошибка входа: {exc}") from exc
         app_db.log_event("success", "Выполнен вход в Google-аккаунт.")
+        auth_cache["val"] = status
+        auth_cache["ts"] = time.monotonic()
         app_manager.notify_config_changed()
         return status
 
@@ -443,7 +464,10 @@ def create_app(
         app_manager.pause_all()
         app_auth.logout()
         app_db.log_event("info", "Выход из Google-аккаунта.")
-        return app_auth.status()
+        st = app_auth.status()
+        auth_cache["val"] = st
+        auth_cache["ts"] = time.monotonic()
+        return st
 
     @app.post("/api/queue")
     async def post_queue(req: QueueRequest) -> dict[str, Any]:
@@ -851,7 +875,8 @@ def create_app(
 
         async def stream() -> AsyncGenerator[str, None]:
             try:
-                yield f"data: {json.dumps(build_snapshot(), ensure_ascii=False)}\n\n"
+                snap = await asyncio.to_thread(build_snapshot)
+                yield f"data: {json.dumps(snap, ensure_ascii=False)}\n\n"
                 while True:
                     if await request.is_disconnected():
                         break
@@ -863,7 +888,8 @@ def create_app(
                         dirty.clear()
                     except asyncio.TimeoutError:
                         pass
-                    payload = json.dumps(build_snapshot(), ensure_ascii=False)
+                    snap = await asyncio.to_thread(build_snapshot)
+                    payload = json.dumps(snap, ensure_ascii=False)
                     yield f"data: {payload}\n\n"
             finally:
                 unsub_upload()

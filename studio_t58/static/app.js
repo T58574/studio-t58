@@ -66,7 +66,23 @@
       groupUnprobedHint: "Waiting for ffprobe metadata",
       groupSelectBtn: "Select",
       groupMergeBtn: (n) => `Merge (${n})`,
+      groupMergeUnder12hBtn: (n) => `≤12h (${n})`,
+      groupYtLimitPill: ">12h YT limit",
       groupMkvOnly: "MKV only",
+      groupMergedOutputsLabel: "Merged videos",
+      groupMergedOutputsHint: "Finished merged outputs ready to inspect or upload",
+      groupAlreadyMergedLabel: "Already merged (sources)",
+      groupAlreadyMergedHint: "Already included in a completed merge",
+      groupDeleteMergedSourcesBtn: (n) => `Recycle Bin (${n})`,
+      mergedSourceBadge: "Merged ✓",
+      mergedSourceTooltip: (name) => `Included in ${name} — click to inspect composition or delete sources`,
+      mergeBannerDoneTitle: (name) => `Merge ready: ${name}`,
+      mergeBannerDoneSub: (n, mode, dur, size) => `${n} clips · ${mode} · ${dur} · ${size}`,
+      mergeBannerErrorTitle: (name) => `Merge failed: ${name}`,
+      mergeBannerCancelledTitle: (name) => `Merge cancelled: ${name}`,
+      mergeBannerPartsBtn: "Composition & sources",
+      toastMergeFailed: (err) => `Merge failed: ${err}`,
+      toastMergeCancelledDone: "Merge cancelled",
       groupFilterTooltip: "Click to filter by this lossless group",
       groupFilterActiveTooltip: "Click to clear group filter",
       soloBadge: "Unique",
@@ -384,7 +400,23 @@
       groupUnprobedHint: "Ожидают чтения параметров через ffprobe",
       groupSelectBtn: "Выбрать",
       groupMergeBtn: (n) => `В склейку (${n})`,
+      groupMergeUnder12hBtn: (n) => `До 12ч (${n})`,
+      groupYtLimitPill: ">12ч лимит YT",
       groupMkvOnly: "Только MKV",
+      groupMergedOutputsLabel: "Готовые склейки",
+      groupMergedOutputsHint: "Готовые склеенные видео — можно открыть, проверить или загрузить",
+      groupAlreadyMergedLabel: "Уже склеены (исходники)",
+      groupAlreadyMergedHint: "Эти клипы уже вошли в готовую склейку",
+      groupDeleteMergedSourcesBtn: (n) => `В Корзину (${n})`,
+      mergedSourceBadge: "Склеено ✓",
+      mergedSourceTooltip: (name) => `Вошло в ${name} — нажми, чтобы открыть состав или удалить исходники`,
+      mergeBannerDoneTitle: (name) => `Склейка готова: ${name}`,
+      mergeBannerDoneSub: (n, mode, dur, size) => `${n} клипов · ${mode} · ${dur} · ${size}`,
+      mergeBannerErrorTitle: (name) => `Ошибка склейки: ${name}`,
+      mergeBannerCancelledTitle: (name) => `Склейка отменена: ${name}`,
+      mergeBannerPartsBtn: "Состав и исходники",
+      toastMergeFailed: (err) => `Ошибка склейки: ${err}`,
+      toastMergeCancelledDone: "Склейка отменена",
       groupFilterTooltip: "Нажми, чтобы отфильтровать эту группу без перекодировки",
       groupFilterActiveTooltip: "Нажми, чтобы сбросить фильтр группы",
       soloBadge: "1 шт.",
@@ -669,8 +701,12 @@
     sort: localStorage.getItem("studio_t58_sort") || "date_desc",
     groupByCompat: localStorage.getItem("studio_t58_group_compat") === "1",
     groupFilterKey: null,
-    collapsedGroups: new Set(),
+    collapsedGroups: new Set(["__already_merged__"]),
     lastProbeRevision: 0,
+    lastHandledMergeJobId: null,
+    dismissedMergeJobId: null,
+    lastEventsKey: "",
+    searchDebounceTimer: null,
     mergeDrawerOpen: false,
     thumbNonce: 1,
     snapshot: null,
@@ -723,6 +759,7 @@
     activeMergeModeBadge: document.getElementById("activeMergeModeBadge"),
     activeMergeCard: document.getElementById("activeMergeCard"),
     cancelMergeBtn: document.getElementById("cancelMergeBtn"),
+    lastMergeBanner: document.getElementById("lastMergeBanner"),
     activeSection: document.getElementById("activeSection"),
     activeCountBadge: document.getElementById("activeCountBadge"),
     activeList: document.getElementById("activeList"),
@@ -1143,6 +1180,7 @@
       const targetOut = cfg.merge_output_dir || cfg.watch_folder || "";
       if (targetOut && !els.mergeOutputDirInput.value) {
         els.mergeOutputDirInput.value = targetOut;
+        els.mergeOutputDirInput.title = targetOut;
       }
     }
     if (cfg.merge_container && !state.mergeTimeline.length) {
@@ -1182,6 +1220,7 @@
     // Active uploads & merge render & events
     renderActiveUploads(live);
     renderActiveMerge(snap.merge || {});
+    renderLastMergeBanner(snap.merge || {});
     renderFfmpegStatus(snap.merge?.ffmpeg || {});
     renderProbeProgress(snap.merge?.probe || null);
     renderEvents(snap.events || []);
@@ -1195,36 +1234,67 @@
       state.lastProbeRevision = currProbeRev;
     }
 
-    if (prevRendering && !currRendering) {
-      toast(t("toastMergeDone"));
+    const lastResult = snap.merge?.last_result || null;
+    const mergeFinishedNow = prevRendering && !currRendering;
+    const newMergeResult =
+      Boolean(lastResult) &&
+      state.lastHandledMergeJobId !== null &&
+      lastResult.job_id !== state.lastHandledMergeJobId;
+
+    if (mergeFinishedNow || newMergeResult) {
+      if (lastResult) {
+        state.lastHandledMergeJobId = lastResult.job_id;
+        if (lastResult.status === "done") {
+          toast(t("toastMergeDone"));
+        } else if (lastResult.status === "cancelled") {
+          toast(t("toastMergeCancelledDone"));
+        } else if (lastResult.status === "failed") {
+          toast(t("toastMergeFailed", lastResult.error || ""), true);
+        }
+      } else if (mergeFinishedNow) {
+        toast(t("toastMergeDone"));
+      }
       refreshVideos();
     } else if (currActive !== prevActive || currUploaded !== prevUploaded || probeUpdated) {
       refreshVideos();
     } else if (live.active && live.active.length > 0) {
       const byId = new Map(live.active.map((a) => [a.id, a]));
-      let touched = false;
       for (const v of state.videos) {
         const a = byId.get(v.id);
         if (a) {
           v.status = "uploading";
           v.bytes_uploaded = a.bytes_uploaded;
-          touched = true;
+          patchVideoStatusInDom(v);
         }
       }
-      if (touched) renderVideoList();
     }
     updateMergeButtonState();
+  }
+
+  function formatSpeedFactor(raw) {
+    if (!raw) return "";
+    const m = String(raw).trim().match(/^([0-9.eE+-]+)x?$/);
+    if (!m) return String(raw).trim();
+    const num = Number(m[1]);
+    if (!Number.isFinite(num) || num <= 0) return "";
+    if (num >= 100) return `${Math.round(num)}×`;
+    if (num >= 10) return `${num.toFixed(1)}×`;
+    return `${num.toFixed(2)}×`;
   }
 
   function renderActiveMerge(mergeLive) {
     const active = mergeLive?.active || null;
     els.headerMergePill.classList.toggle("hidden", !active);
     els.activeMergeSection.classList.toggle("hidden", !active);
-    if (!active) return;
+    if (!active) {
+      els.activeMergeCard.dataset.jobId = "";
+      return;
+    }
 
-    const pct = Number(active.percent || 0);
+    const pct = Math.min(100, Math.max(0, Number(active.percent || 0)));
     els.headerMergeText.textContent = `${pct.toFixed(0)}%`;
 
+    const isCopy = String(active.effective_mode || "copy").toLowerCase() === "copy";
     const modeLabel = String(active.effective_mode || "copy").toUpperCase();
     els.activeMergeModeBadge.textContent = modeLabel;
     els.cancelMergeBtn.disabled = Boolean(active.cancelling);
@@ -1234,37 +1304,129 @@
       active.eta_seconds !== null && active.eta_seconds !== undefined
         ? t("etaLeft", formatDuration(active.eta_seconds))
         : t("etaCalc");
-    const fpsPart = active.fps > 0 ? `<span>${active.fps} fps</span>` : "";
-    const speedPart = active.speed ? `<span>${escapeHtml(active.speed)}</span>` : "";
-    const sizePart = active.output_size > 0 ? `<span>${formatBytes(active.output_size)}</span>` : "";
+    const sizeText = active.output_size > 0 ? formatBytes(active.output_size) : "";
+    const rateText = isCopy
+      ? (active.throughput_bps > 1024 ? formatSpeed(active.throughput_bps) : "")
+      : (active.fps > 0 ? `${active.fps} fps` : "");
+    const speedText = formatSpeedFactor(active.speed);
 
-    els.activeMergeCard.innerHTML = `
-      <div class="active-card-top">
-        <div class="active-name" title="${escapeHtml(active.output_path)}">${escapeHtml(active.output_filename)}</div>
-        <div class="active-metrics tabular">
-          ${sizePart}
-          ${fpsPart}
-          ${speedPart}
-          <span>${escapeHtml(eta)}</span>
-          <span class="active-percent">${pct.toFixed(1)}%</span>
+    const jobKey = String(active.job_id || active.output_filename || "");
+    if (els.activeMergeCard.dataset.jobId !== jobKey) {
+      els.activeMergeCard.dataset.jobId = jobKey;
+      els.activeMergeCard.innerHTML = `
+        <div class="active-card-top">
+          <div class="active-name" data-m-name title="${escapeHtml(active.output_path)}">${escapeHtml(active.output_filename)}</div>
+          <div class="active-metrics tabular">
+            <span data-m-size></span>
+            <span data-m-rate></span>
+            <span data-m-speed></span>
+            <span data-m-eta></span>
+            <span class="active-percent" data-m-pct></span>
+          </div>
         </div>
-      </div>
-      <div class="progress-track">
-        <div class="progress-fill" style="width: ${Math.min(100, pct)}%"></div>
-      </div>
-    `;
+        <div class="progress-track">
+          <div class="progress-fill" data-m-bar style="width: 0%"></div>
+        </div>
+      `;
+    }
+
+    const setSlot = (sel, text) => {
+      const el = els.activeMergeCard.querySelector(sel);
+      if (!el) return;
+      el.textContent = text;
+      el.classList.toggle("hidden", !text);
+    };
+    setSlot("[data-m-size]", sizeText);
+    setSlot("[data-m-rate]", rateText);
+    setSlot("[data-m-speed]", speedText);
+    setSlot("[data-m-eta]", eta);
+    const pctEl = els.activeMergeCard.querySelector("[data-m-pct]");
+    if (pctEl) pctEl.textContent = `${pct.toFixed(1)}%`;
+    const barEl = els.activeMergeCard.querySelector("[data-m-bar]");
+    if (barEl) barEl.style.width = `${pct}%`;
+  }
+
+  function renderLastMergeBanner(mergeLive) {
+    if (!els.lastMergeBanner) return;
+    const active = mergeLive?.active || null;
+    const res = mergeLive?.last_result || null;
+    if (active || !res || res.job_id === state.dismissedMergeJobId) {
+      els.lastMergeBanner.classList.add("hidden");
+      return;
+    }
+
+    const status = res.status || "done";
+    const statusClass =
+      status === "done" ? "is-done" : status === "failed" ? "is-error" : "is-cancelled";
+
+    let title = "";
+    let sub = "";
+    let actions = "";
+    if (status === "done") {
+      title = t("mergeBannerDoneTitle", res.output_filename || "");
+      sub = t(
+        "mergeBannerDoneSub",
+        res.parts_count || 0,
+        String(res.effective_mode || "copy").toUpperCase(),
+        formatDuration(res.duration_sec),
+        formatBytes(res.output_size)
+      );
+      const vid = res.output_video_id;
+      if (vid) {
+        actions = `
+          <button class="btn btn-secondary btn-xs" data-open-id="${vid}" type="button">${escapeHtml(t("openMergedVideo"))}</button>
+          <button class="btn btn-ghost btn-xs" data-open-parts="${vid}" type="button">${escapeHtml(t("mergeBannerPartsBtn"))}</button>
+        `;
+      }
+    } else if (status === "failed") {
+      title = t("mergeBannerErrorTitle", res.output_filename || "");
+      sub = res.error || "";
+    } else {
+      title = t("mergeBannerCancelledTitle", res.output_filename || "");
+      sub = "";
+    }
+
+    const renderKey = `${res.job_id}:${status}:${state.lang}`;
+    if (els.lastMergeBanner.dataset.renderKey !== renderKey) {
+      els.lastMergeBanner.dataset.renderKey = renderKey;
+      els.lastMergeBanner.className = `panel merge-result-banner ${statusClass}`;
+      els.lastMergeBanner.innerHTML = `
+        <div class="merge-result-info">
+          <span class="merge-result-dot"></span>
+          <div class="merge-result-text">
+            <div class="merge-result-title" title="${escapeHtml(title)}">${escapeHtml(title)}</div>
+            ${sub ? `<div class="merge-result-sub tabular" title="${escapeHtml(sub)}">${escapeHtml(sub)}</div>` : ""}
+          </div>
+        </div>
+        <div class="merge-result-actions">
+          ${actions}
+          <button class="icon-close" type="button" data-dismiss-merge-banner="${res.job_id}" aria-label="Dismiss">&times;</button>
+        </div>
+      `;
+    } else {
+      els.lastMergeBanner.classList.remove("hidden");
+    }
+  }
+
+  function shortFfmpegVersion(ver) {
+    const raw = String(ver || "").trim();
+    if (!raw) return "";
+    return raw.split(/[-\s]/)[0] || raw;
   }
 
   function renderFfmpegStatus(ffmpeg) {
     if (!ffmpeg || !ffmpeg.available) {
       els.ffmpegDot.className = "engine-dot warn";
       els.ffmpegStatusTitle.textContent = t("ffmpegMissing");
+      els.ffmpegStatusTitle.title = "";
       els.ffmpegStatusSub.textContent = t("ffmpegMissingSub");
       if (els.settingsFfmpegHint) els.settingsFfmpegHint.textContent = t("ffmpegMissingSub");
       return;
     }
+    const shortVer = shortFfmpegVersion(ffmpeg.version);
     els.ffmpegDot.className = "engine-dot ok";
-    els.ffmpegStatusTitle.textContent = t("ffmpegReady", ffmpeg.version || "");
+    els.ffmpegStatusTitle.textContent = t("ffmpegReady", shortVer);
+    els.ffmpegStatusTitle.title = ffmpeg.version || "";
     const encList = (ffmpeg.encoders || []).join(", ") || "copy";
     const sub = t("ffmpegEncoders", encList);
     els.ffmpegStatusSub.textContent = sub;
@@ -1292,36 +1454,62 @@
     els.resumeAllBtn.classList.toggle("hidden", !live.global_paused);
 
     if (active.length === 0) {
-      els.activeList.innerHTML = live.global_paused
-        ? `<div class="empty-sub" style="text-align:left;margin:0">${escapeHtml(t("queuePausedHint"))}</div>`
-        : "";
+      const pausedKey = live.global_paused ? `paused:${state.lang}` : "empty";
+      if (els.activeList.dataset.listKey !== pausedKey) {
+        els.activeList.dataset.listKey = pausedKey;
+        els.activeList.innerHTML = live.global_paused
+          ? `<div class="empty-sub" style="text-align:left;margin:0">${escapeHtml(t("queuePausedHint"))}</div>`
+          : "";
+      }
       return;
     }
 
-    els.activeList.innerHTML = active
-      .map((item) => {
-        const eta = item.eta_seconds !== null ? t("etaLeft", formatDuration(item.eta_seconds)) : t("etaCalc");
-        return `
-          <div class="active-card">
-            <div class="active-card-top">
-              <div class="active-name" title="${escapeHtml(item.filename)}">${escapeHtml(item.filename)}</div>
-              <div class="active-metrics tabular">
-                <span>${formatBytes(item.bytes_uploaded)} / ${formatBytes(item.total_size)}</span>
-                <span>${formatSpeed(item.speed_bps)}</span>
-                <span>${escapeHtml(eta)}</span>
-                <span class="active-percent">${item.percent.toFixed(1)}%</span>
-                <button class="btn btn-secondary btn-xs" data-pause-id="${item.id}" type="button" ${item.pausing ? "disabled" : ""}>
-                  ${escapeHtml(item.pausing ? t("pausing") : t("pause"))}
-                </button>
+    const idsKey = active.map((a) => a.id).join(",");
+    if (els.activeList.dataset.listKey !== idsKey) {
+      els.activeList.dataset.listKey = idsKey;
+      els.activeList.innerHTML = active
+        .map(
+          (item) => `
+            <div class="active-card" data-upload-id="${item.id}">
+              <div class="active-card-top">
+                <div class="active-name" title="${escapeHtml(item.filename)}">${escapeHtml(item.filename)}</div>
+                <div class="active-metrics tabular">
+                  <span data-u-bytes></span>
+                  <span data-u-speed></span>
+                  <span data-u-eta></span>
+                  <span class="active-percent" data-u-pct></span>
+                  <button class="btn btn-secondary btn-xs" data-pause-id="${item.id}" type="button"></button>
+                </div>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" data-u-bar style="width: 0%"></div>
               </div>
             </div>
-            <div class="progress-track">
-              <div class="progress-fill" style="width: ${Math.min(100, item.percent)}%"></div>
-            </div>
-          </div>
-        `;
-      })
-      .join("");
+          `
+        )
+        .join("");
+    }
+
+    for (const item of active) {
+      const card = els.activeList.querySelector(`.active-card[data-upload-id="${item.id}"]`);
+      if (!card) continue;
+      const eta = item.eta_seconds !== null ? t("etaLeft", formatDuration(item.eta_seconds)) : t("etaCalc");
+      const bytesEl = card.querySelector("[data-u-bytes]");
+      if (bytesEl) bytesEl.textContent = `${formatBytes(item.bytes_uploaded)} / ${formatBytes(item.total_size)}`;
+      const spdEl = card.querySelector("[data-u-speed]");
+      if (spdEl) spdEl.textContent = formatSpeed(item.speed_bps);
+      const etaEl = card.querySelector("[data-u-eta]");
+      if (etaEl) etaEl.textContent = eta;
+      const pctEl = card.querySelector("[data-u-pct]");
+      if (pctEl) pctEl.textContent = `${item.percent.toFixed(1)}%`;
+      const pauseEl = card.querySelector(`[data-pause-id="${item.id}"]`);
+      if (pauseEl) {
+        pauseEl.disabled = Boolean(item.pausing);
+        pauseEl.textContent = item.pausing ? t("pausing") : t("pause");
+      }
+      const barEl = card.querySelector("[data-u-bar]");
+      if (barEl) barEl.style.width = `${Math.min(100, item.percent)}%`;
+    }
   }
 
   function renderEvents(events) {
@@ -1335,6 +1523,10 @@
     } else if (!latestErr) {
       els.logErrorDot.classList.add("hidden");
     }
+
+    const key = `${state.lang}:${events.length}:${events[0]?.ts || ""}:${events[0]?.message || ""}`;
+    if (key === state.lastEventsKey) return;
+    state.lastEventsKey = key;
 
     if (!events.length) {
       els.eventsList.innerHTML = `<div class="event-item">${escapeHtml(t("noEvents"))}</div>`;
@@ -1355,6 +1547,24 @@
         `;
       })
       .join("");
+  }
+
+  function patchVideoStatusInDom(v) {
+    const node = els.videoList.querySelector(`[data-video-id="${v.id}"]`);
+    if (!node) return;
+    const slot = node.querySelector("[data-status-slot]");
+    if (slot) slot.innerHTML = statusBadgeHtml(v);
+  }
+
+  function syncSelectionDom() {
+    updateSelectionBar();
+    els.videoList.querySelectorAll("[data-video-id]").forEach((node) => {
+      const vid = Number(node.dataset.videoId);
+      const isSel = state.selected.has(vid);
+      node.classList.toggle("is-selected", isSel);
+      const cb = node.querySelector(`[data-select-id="${vid}"]`);
+      if (cb) cb.checked = isSel;
+    });
   }
 
   function baseFilteredVideos() {
@@ -1424,9 +1634,19 @@
     return MP4_COMPAT_VIDEO.has(vc) && (!hasAudio || !ac || MP4_COMPAT_AUDIO.has(ac));
   }
 
+  function isMergedOutput(v) {
+    return Boolean(v?.merge_info?.parts?.length);
+  }
+
+  function isAlreadyMergedSource(v) {
+    return Boolean(v?.merged_into && !isMergedOutput(v));
+  }
+
   function buildCompatContext(videos) {
     const rawBuckets = new Map();
     for (const v of videos) {
+      // Finished merged videos and already-merged sources do not belong in unmerged compat groups
+      if (isMergedOutput(v) || isAlreadyMergedSource(v)) continue;
       const rawKey = computeRawCompatKey(v);
       if (!rawKey) continue;
       if (!rawBuckets.has(rawKey)) rawBuckets.set(rawKey, []);
@@ -1658,11 +1878,21 @@
   }
 
   function buildGroupedSections(sortedList, compatCtx) {
+    const mergedOutputs = [];
+    const alreadyMergedSources = [];
     const multiMap = new Map();
     const soloItems = [];
     const unprobedItems = [];
 
     for (const v of sortedList) {
+      if (isMergedOutput(v)) {
+        mergedOutputs.push(v);
+        continue;
+      }
+      if (isAlreadyMergedSource(v)) {
+        alreadyMergedSources.push(v);
+        continue;
+      }
       const key = compatCtx.videoKeyById.get(v.id);
       if (!key) {
         unprobedItems.push(v);
@@ -1678,6 +1908,14 @@
     }
 
     const sections = [];
+    if (mergedOutputs.length) {
+      sections.push({
+        kind: "merged_outputs",
+        id: "__merged_outputs__",
+        grp: null,
+        items: mergedOutputs,
+      });
+    }
     for (const key of compatCtx.orderedMultiKeys) {
       const items = multiMap.get(key);
       if (!items || !items.length) continue;
@@ -1703,6 +1941,14 @@
         id: "__unprobed__",
         grp: null,
         items: unprobedItems,
+      });
+    }
+    if (alreadyMergedSources.length) {
+      sections.push({
+        kind: "already_merged",
+        id: "__already_merged__",
+        grp: null,
+        items: alreadyMergedSources,
       });
     }
     return sections;
@@ -1936,12 +2182,24 @@
     return `<span class="copy-mismatch-pill" title="${escapeHtml(tip)}">${escapeHtml(t("copyMismatchBadge"))}</span>`;
   }
 
+  function renderMergedSourcePillHtml(v) {
+    if (!isAlreadyMergedSource(v)) return "";
+    const outName = v.merged_into.output_filename || "";
+    const outId = v.merged_into.output_video_id;
+    const tip = t("mergedSourceTooltip", outName);
+    if (outId) {
+      return `<button class="merged-source-pill" type="button" data-open-parts="${outId}" title="${escapeHtml(tip)}">${escapeHtml(t("mergedSourceBadge"))}</button>`;
+    }
+    return `<span class="merged-source-pill" title="${escapeHtml(tip)}">${escapeHtml(t("mergedSourceBadge"))}</span>`;
+  }
+
   function renderGridCardHtml(v, mergeKeys, compatCtx, refMedia) {
     const selectable = isSelectable(v);
     const checked = state.selected.has(v.id);
     const inMerge = mergeKeys.has(v.path);
     const canOpen = Boolean(v.exists_on_disk && !v.local_deleted);
-    const hasMergeParts = Boolean(v.merge_info?.parts?.length);
+    const hasMergeParts = isMergedOutput(v);
+    const alreadyMerged = isAlreadyMergedSource(v);
     const durBadge = formatDurationBadge(v.duration_sec || v.merge_info?.total_duration_sec);
     const mi = v.media_info || null;
     const resBadge = mi?.width && mi?.height ? `${mi.height}p` : "";
@@ -1956,14 +2214,16 @@
     if (checked) cardClasses.push("is-selected");
     if (inMerge) cardClasses.push("in-merge");
     if (grp?.isMulti) cardClasses.push("has-compat-group");
+    if (alreadyMerged) cardClasses.push("is-merged-source");
     if (matchInfo?.status === "match") cardClasses.push("is-copy-match");
     if (matchInfo?.status === "mismatch") cardClasses.push("is-copy-mismatch");
 
     const techSpecs = formatTechSpecs(mi, true);
     const techTip = formatTechTooltip(v);
     const compatChip = renderCompatChipHtml(grp, state.groupFilterKey === grpKey);
+    const mergedSourcePill = renderMergedSourcePillHtml(v);
     const copyPill = renderCopyMatchPillHtml(matchInfo, inMerge);
-    const showTechRow = Boolean(compatChip || copyPill || techSpecs);
+    const showTechRow = Boolean(compatChip || mergedSourcePill || copyPill || techSpecs);
 
     const metaBits = [formatDate(v.mtime)];
     if (v.rel_path && v.rel_path !== v.filename) {
@@ -1974,7 +2234,7 @@
     const canEdit = canOpen && v.status !== "uploaded" && v.status !== "uploading" && v.status !== "queued";
 
     return `
-      <article class="${cardClasses.join(" ")}"${compatStyleAttr(grp?.palette)}>
+      <article class="${cardClasses.join(" ")}" data-video-id="${v.id}"${compatStyleAttr(grp?.palette)}>
         <div class="video-thumb-wrap">
           <button
             class="video-thumb-btn"
@@ -1989,7 +2249,7 @@
             </div>
             ${
               canOpen
-                ? `<img class="video-thumb-img" style="position:relative;z-index:1" loading="lazy" alt="" src="${thumbUrlFor(v)}" onerror="this.classList.add('is-broken')" />`
+                ? `<img class="video-thumb-img" style="position:relative;z-index:1" loading="lazy" decoding="async" alt="" src="${thumbUrlFor(v)}" onerror="this.classList.add('is-broken')" />`
                 : ""
             }
             <div class="video-thumb-play" style="z-index:2">
@@ -2007,7 +2267,7 @@
                 ${selectable ? "" : "disabled"}
               />
             </label>
-            ${statusBadgeHtml(v)}
+            <span data-status-slot>${statusBadgeHtml(v)}</span>
           </div>
 
           <div class="thumb-overlay-tr">
@@ -2054,6 +2314,7 @@
             showTechRow
               ? `<div class="video-tech-row tabular">
                   ${compatChip}
+                  ${mergedSourcePill}
                   ${copyPill}
                   ${techSpecs ? `<span class="video-tech-specs" title="${escapeHtml(techTip)}">${escapeHtml(techSpecs)}</span>` : ""}
                 </div>`
@@ -2074,7 +2335,8 @@
     const checked = state.selected.has(v.id);
     const inMerge = mergeKeys.has(v.path);
     const canOpen = Boolean(v.exists_on_disk && !v.local_deleted);
-    const hasMergeParts = Boolean(v.merge_info?.parts?.length);
+    const hasMergeParts = isMergedOutput(v);
+    const alreadyMerged = isAlreadyMergedSource(v);
     const durBadge = formatDurationBadge(v.duration_sec || v.merge_info?.total_duration_sec);
     const mi = v.media_info || null;
 
@@ -2085,12 +2347,14 @@
     const rowClasses = ["video-row"];
     if (checked) rowClasses.push("is-selected");
     if (grp?.isMulti) rowClasses.push("has-compat-group");
+    if (alreadyMerged) rowClasses.push("is-merged-source");
     if (matchInfo?.status === "match") rowClasses.push("is-copy-match");
     if (matchInfo?.status === "mismatch") rowClasses.push("is-copy-mismatch");
 
     const techSpecs = formatTechSpecs(mi, false);
     const techTip = formatTechTooltip(v);
     const compatChip = renderCompatChipHtml(grp, state.groupFilterKey === grpKey);
+    const mergedSourcePill = renderMergedSourcePillHtml(v);
     const copyPill = renderCopyMatchPillHtml(matchInfo, inMerge);
 
     const subParts = [];
@@ -2109,7 +2373,7 @@
       : "";
 
     return `
-      <div class="${rowClasses.join(" ")}"${compatStyleAttr(grp?.palette)}>
+      <div class="${rowClasses.join(" ")}" data-video-id="${v.id}"${compatStyleAttr(grp?.palette)}>
         <div>
           <input
             class="row-checkbox"
@@ -2130,7 +2394,7 @@
             <div class="video-thumb-fallback" style="font-size:10px">${ICONS.play}</div>
             ${
               canOpen
-                ? `<img class="video-thumb-img" style="position:relative;z-index:1" loading="lazy" alt="" src="${thumbUrlFor(v)}" onerror="this.classList.add('is-broken')" />`
+                ? `<img class="video-thumb-img" style="position:relative;z-index:1" loading="lazy" decoding="async" alt="" src="${thumbUrlFor(v)}" onerror="this.classList.add('is-broken')" />`
                 : ""
             }
           </button>
@@ -2143,19 +2407,20 @@
           </div>
           <div class="video-sub tabular">
             ${compatChip}
+            ${mergedSourcePill}
             ${copyPill}
             <span class="video-sub-text" title="${escapeHtml(techTip || subParts.filter(Boolean).join(" · "))}">${escapeHtml(subParts.filter(Boolean).join(" · "))}</span>
           </div>
           ${v.error ? `<div class="video-error">${escapeHtml(v.error)}</div>` : ""}
         </div>
         <div class="video-size tabular">${formatBytes(v.size)}</div>
-        <div class="video-status-cell">${statusBadgeHtml(v)}</div>
+        <div class="video-status-cell" data-status-slot>${statusBadgeHtml(v)}</div>
         <div class="video-actions">${rowActionsHtml(v, inMerge)}</div>
       </div>
     `;
   }
 
-  function renderCompatGroupSpecsHtml(grp) {
+  function renderCompatGroupSpecsHtml(grp, exceedsYtLimit) {
     const mi = grp?.sampleMedia;
     if (!mi) return "";
     const pills = [];
@@ -2179,62 +2444,111 @@
     if (!grp.mp4CopyOk) {
       pills.push(`<span class="spec-pill spec-pill-warn">${escapeHtml(t("groupMkvOnly"))}</span>`);
     }
+    if (exceedsYtLimit) {
+      pills.push(`<span class="spec-pill spec-pill-warn">${escapeHtml(t("groupYtLimitPill"))}</span>`);
+    }
     return `<div class="compat-group-specs">${pills.join("")}</div>`;
+  }
+
+  function pickUnder12hBatch(items, limitSec = 11.5 * 3600) {
+    const chronological = [...items]
+      .filter((v) => v.exists_on_disk && !v.is_recording)
+      .sort((a, b) => (a.mtime || 0) - (b.mtime || 0));
+    const batch = [];
+    let acc = 0;
+    for (const v of chronological) {
+      const d = Number(v.duration_sec || 0);
+      if (batch.length >= 2 && acc + d > limitSec) break;
+      batch.push(v);
+      acc += d;
+    }
+    return batch;
+  }
+
+  function renderCompatGroupBodyHtml(sec, mergeKeys, compatCtx, refMedia) {
+    return `
+      <div class="compat-group-body">
+        <div class="${state.layout === "table" ? "video-table" : "video-grid"}">
+          ${
+            state.layout === "table"
+              ? sec.items.map((v) => renderTableRowHtml(v, mergeKeys, compatCtx, refMedia)).join("")
+              : sec.items.map((v) => renderGridCardHtml(v, mergeKeys, compatCtx, refMedia)).join("")
+          }
+        </div>
+      </div>
+    `;
   }
 
   function renderCompatGroupHtml(sec, mergeKeys, compatCtx, refMedia) {
     const collapsed = state.collapsedGroups.has(sec.id);
     const isMulti = sec.kind === "multi";
+    const isMergedOutputs = sec.kind === "merged_outputs";
+    const isAlreadyMerged = sec.kind === "already_merged";
     const totalSize = sec.items.reduce((acc, v) => acc + (v.size || 0), 0);
     const totalDur = sec.items.reduce((acc, v) => acc + Number(v.duration_sec || 0), 0);
     const selectableCount = sec.items.filter((v) => isSelectable(v)).length;
-    const mergeableCount = sec.items.filter((v) => v.exists_on_disk && !v.is_recording).length;
+    const mergeableItems = sec.items.filter((v) => v.exists_on_disk && !v.is_recording);
+    const mergeableCount = mergeableItems.length;
+    const deletableCount = sec.items.filter((v) => isDeletable(v)).length;
+    const exceedsYtLimit = isMulti && totalDur > 12 * 3600;
+    const under12hBatch = exceedsYtLimit ? pickUnder12hBatch(mergeableItems) : [];
 
-    const title = isMulti
-      ? t("groupName", sec.grp.index)
-      : sec.kind === "solo"
-        ? t("groupSoloLabel")
-        : t("groupUnprobedLabel");
-    const subHint =
-      sec.kind === "solo"
-        ? `<span class="spec-pill">${escapeHtml(t("groupSoloHint"))}</span>`
-        : sec.kind === "unprobed"
-          ? `<span class="spec-pill">${escapeHtml(t("groupUnprobedHint"))}</span>`
-          : "";
+    let title = "";
+    let subHint = "";
+    if (isMulti) {
+      title = t("groupName", sec.grp.index);
+    } else if (isMergedOutputs) {
+      title = t("groupMergedOutputsLabel");
+      subHint = `<span class="spec-pill">${escapeHtml(t("groupMergedOutputsHint"))}</span>`;
+    } else if (isAlreadyMerged) {
+      title = t("groupAlreadyMergedLabel");
+      subHint = `<span class="spec-pill">${escapeHtml(t("groupAlreadyMergedHint"))}</span>`;
+    } else if (sec.kind === "solo") {
+      title = t("groupSoloLabel");
+      subHint = `<span class="spec-pill">${escapeHtml(t("groupSoloHint"))}</span>`;
+    } else {
+      title = t("groupUnprobedLabel");
+      subHint = `<span class="spec-pill">${escapeHtml(t("groupUnprobedHint"))}</span>`;
+    }
 
     const statBits = [];
     if (totalDur > 0) statBits.push(formatDuration(totalDur));
     statBits.push(formatBytes(totalSize));
 
-    const bodyHtml = collapsed
-      ? ""
-      : `<div class="compat-group-body">
-          <div class="${state.layout === "table" ? "video-table" : "video-grid"}">
-            ${
-              state.layout === "table"
-                ? sec.items.map((v) => renderTableRowHtml(v, mergeKeys, compatCtx, refMedia)).join("")
-                : sec.items.map((v) => renderGridCardHtml(v, mergeKeys, compatCtx, refMedia)).join("")
-            }
-          </div>
-        </div>`;
+    const groupClasses = ["compat-group"];
+    if (isMergedOutputs) groupClasses.push("is-merged-outputs-group");
+    else if (!isMulti) groupClasses.push("is-muted-group");
+    if (collapsed) groupClasses.push("is-collapsed");
+
+    const bodyHtml = collapsed ? "" : renderCompatGroupBodyHtml(sec, mergeKeys, compatCtx, refMedia);
 
     return `
-      <section class="compat-group${isMulti ? "" : " is-muted-group"}${collapsed ? " is-collapsed" : ""}"${compatStyleAttr(sec.grp?.palette)}>
+      <section class="${groupClasses.join(" ")}" data-group-section="${escapeHtml(sec.id)}"${compatStyleAttr(sec.grp?.palette)}>
         <div class="compat-group-head">
           <div class="compat-group-left">
             <button class="compat-group-toggle" type="button" data-toggle-group-collapse="${escapeHtml(sec.id)}">
               <span class="compat-group-chevron" aria-hidden="true">▾</span>
-              ${isMulti ? `<span class="compat-dot"></span>` : ""}
+              ${isMulti || isMergedOutputs ? `<span class="compat-dot"></span>` : ""}
               <span>${escapeHtml(title)}</span>
               <span class="count-pill tabular">${sec.items.length}</span>
             </button>
-            ${isMulti ? renderCompatGroupSpecsHtml(sec.grp) : subHint}
+            ${isMulti ? renderCompatGroupSpecsHtml(sec.grp, exceedsYtLimit) : subHint}
           </div>
           <div class="compat-group-right">
             <span class="compat-group-stats tabular">${escapeHtml(statBits.join(" · "))}</span>
             ${
               selectableCount > 0
                 ? `<button class="btn btn-ghost btn-xs" type="button" data-select-group="${escapeHtml(sec.id)}">${escapeHtml(t("groupSelectBtn"))}</button>`
+                : ""
+            }
+            ${
+              isAlreadyMerged && deletableCount > 0
+                ? `<button class="btn btn-ghost-danger btn-xs" type="button" data-delete-group-sources>${ICONS.trash}<span>${escapeHtml(t("groupDeleteMergedSourcesBtn", deletableCount))}</span></button>`
+                : ""
+            }
+            ${
+              isMulti && exceedsYtLimit && under12hBatch.length >= 2 && under12hBatch.length < mergeableCount
+                ? `<button class="btn btn-amber btn-xs" type="button" data-merge-group-12h="${escapeHtml(sec.id)}">${escapeHtml(t("groupMergeUnder12hBtn", under12hBatch.length))}</button>`
                 : ""
             }
             ${
@@ -2247,6 +2561,36 @@
         ${bodyHtml}
       </section>
     `;
+  }
+
+  function toggleGroupCollapseInPlace(secId) {
+    const sectionEl = els.videoList.querySelector(`.compat-group[data-group-section="${CSS.escape(secId)}"]`);
+    if (!sectionEl) {
+      if (state.collapsedGroups.has(secId)) state.collapsedGroups.delete(secId);
+      else state.collapsedGroups.add(secId);
+      renderVideoList();
+      return;
+    }
+
+    if (state.collapsedGroups.has(secId)) {
+      state.collapsedGroups.delete(secId);
+      sectionEl.classList.remove("is-collapsed");
+      const base = baseFilteredVideos();
+      const compatCtx = buildCompatContext(base);
+      const list = sortedFilteredVideos(compatCtx);
+      const sections = buildGroupedSections(list, compatCtx);
+      const sec = sections.find((s) => s.id === secId);
+      if (sec) {
+        const mergeKeys = new Set(state.mergeTimeline.map((x) => x.key));
+        const refMedia = getMergeReferenceMedia();
+        sectionEl.querySelector(".compat-group-body")?.remove();
+        sectionEl.insertAdjacentHTML("beforeend", renderCompatGroupBodyHtml(sec, mergeKeys, compatCtx, refMedia));
+      }
+    } else {
+      state.collapsedGroups.add(secId);
+      sectionEl.classList.add("is-collapsed");
+      sectionEl.querySelector(".compat-group-body")?.remove();
+    }
   }
 
   function renderGroupFilterChip(compatCtx) {
@@ -2333,17 +2677,20 @@
     for (const v of sec.items) {
       if (isSelectable(v)) state.selected.add(v.id);
     }
-    renderVideoList();
+    syncSelectionDom();
   }
 
-  function mergeCompatGroup(groupKey) {
+  function mergeCompatGroup(groupKey, maxDurationSec = null) {
     const base = baseFilteredVideos();
     const compatCtx = buildCompatContext(base);
     const grp = compatCtx.groupsByKey.get(groupKey);
     if (!grp) return;
-    const targets = base
+    let targets = base
       .filter((v) => compatCtx.videoKeyById.get(v.id) === groupKey && v.exists_on_disk && !v.is_recording)
       .sort((a, b) => (a.mtime || 0) - (b.mtime || 0));
+    if (maxDurationSec && maxDurationSec > 0) {
+      targets = pickUnder12hBatch(targets, maxDurationSec);
+    }
     if (targets.length < 2) return;
 
     // If current merge timeline has clips incompatible with this group, start fresh for lossless copy
@@ -2420,6 +2767,7 @@
       els.folderInput.value = data.folder;
       if (!state.mergeOutputDirTouched && !els.mergeOutputDirInput.value) {
         els.mergeOutputDirInput.value = data.folder;
+        els.mergeOutputDirInput.title = data.folder;
       }
       state.videos = data.videos || [];
       state.selected.clear();
@@ -2465,7 +2813,8 @@
 
   function updateQualityFieldVisibility() {
     const mode = els.mergeModeSelect.value;
-    els.mergeQualityField.classList.toggle("hidden", mode === "copy");
+    const autoWillCopy = mode === "auto" && state.mergeProbeResult?.analysis?.can_stream_copy === true;
+    els.mergeQualityField.classList.toggle("hidden", mode === "copy" || autoWillCopy);
   }
 
   function updateMergeToggleBadge() {
@@ -2655,6 +3004,7 @@
   }
 
   function renderMergeAnalysis() {
+    updateQualityFieldVisibility();
     if (!state.mergeTimeline.length) {
       els.mergeCompatBar.classList.add("hidden");
       els.mergeWarnings.classList.add("hidden");
@@ -3252,6 +3602,7 @@
       els.recursiveCheckbox.checked = payload.recursive_scan;
       if (!state.mergeOutputDirTouched && payload.merge_output_dir) {
         els.mergeOutputDirInput.value = payload.merge_output_dir;
+        els.mergeOutputDirInput.title = payload.merge_output_dir;
       }
       if (!state.mergeTimeline.length) {
         setMergeContainerUI(payload.merge_container, false);
@@ -3345,7 +3696,11 @@
 
   els.searchInput.addEventListener("input", () => {
     state.search = els.searchInput.value;
-    renderVideoList();
+    if (state.searchDebounceTimer) clearTimeout(state.searchDebounceTimer);
+    state.searchDebounceTimer = setTimeout(() => {
+      state.searchDebounceTimer = null;
+      renderVideoList();
+    }, 130);
   });
 
   els.selectNewBtn.addEventListener("click", () => {
@@ -3354,7 +3709,7 @@
         state.selected.add(v.id);
       }
     }
-    renderVideoList();
+    syncSelectionDom();
   });
 
   els.selectAllVisibleBtn.addEventListener("click", () => {
@@ -3363,13 +3718,13 @@
         state.selected.add(v.id);
       }
     }
-    renderVideoList();
+    syncSelectionDom();
   });
 
   function clearSelection() {
     state.selected.clear();
     state.lastSelectedId = null;
-    renderVideoList();
+    syncSelectionDom();
   }
 
   els.clearSelectionBtn.addEventListener("click", clearSelection);
@@ -3512,6 +3867,7 @@
 
   els.mergeOutputDirInput.addEventListener("input", () => {
     state.mergeOutputDirTouched = true;
+    els.mergeOutputDirInput.title = els.mergeOutputDirInput.value;
   });
 
   els.pickMergeDirBtn.addEventListener("click", async () => {
@@ -3525,6 +3881,7 @@
       if (res.folder) {
         state.mergeOutputDirTouched = true;
         els.mergeOutputDirInput.value = res.folder;
+        els.mergeOutputDirInput.title = res.folder;
         if (state.mergeTimeline.length) scheduleMergeProbe();
       }
     } catch (err) {
@@ -3593,7 +3950,7 @@
     }
 
     state.lastSelectedId = id;
-    renderVideoList();
+    syncSelectionDom();
   });
 
   // Global delegated click actions
@@ -3632,10 +3989,7 @@
 
     const toggleCollapseBtn = e.target.closest("[data-toggle-group-collapse]");
     if (toggleCollapseBtn) {
-      const secId = toggleCollapseBtn.dataset.toggleGroupCollapse;
-      if (state.collapsedGroups.has(secId)) state.collapsedGroups.delete(secId);
-      else state.collapsedGroups.add(secId);
-      renderVideoList();
+      toggleGroupCollapseInPlace(toggleCollapseBtn.dataset.toggleGroupCollapse);
       return;
     }
 
@@ -3645,9 +3999,31 @@
       return;
     }
 
+    const mergeGroup12hBtn = e.target.closest("[data-merge-group-12h]");
+    if (mergeGroup12hBtn) {
+      mergeCompatGroup(mergeGroup12hBtn.dataset.mergeGroup12h, 11.5 * 3600);
+      return;
+    }
+
     const mergeGroupBtn = e.target.closest("[data-merge-group]");
     if (mergeGroupBtn) {
       mergeCompatGroup(mergeGroupBtn.dataset.mergeGroup);
+      return;
+    }
+
+    const delGroupSourcesBtn = e.target.closest("[data-delete-group-sources]");
+    if (delGroupSourcesBtn) {
+      const ids = baseFilteredVideos()
+        .filter((v) => isAlreadyMergedSource(v) && isDeletable(v))
+        .map((v) => v.id);
+      if (ids.length) openDeleteModal(ids);
+      return;
+    }
+
+    const dismissMergeBannerBtn = e.target.closest("[data-dismiss-merge-banner]");
+    if (dismissMergeBannerBtn) {
+      state.dismissedMergeJobId = Number(dismissMergeBannerBtn.dataset.dismissMergeBanner);
+      if (els.lastMergeBanner) els.lastMergeBanner.classList.add("hidden");
       return;
     }
 
@@ -3861,11 +4237,14 @@
       els.mergeQualitySelect.value = cfg.merge_quality || "balanced";
       els.mergeChaptersCheckbox.checked = cfg.merge_chapters !== false;
       if (cfg.merge_output_dir || cfg.watch_folder) {
-        els.mergeOutputDirInput.value = cfg.merge_output_dir || cfg.watch_folder;
+        const outDir = cfg.merge_output_dir || cfg.watch_folder;
+        els.mergeOutputDirInput.value = outDir;
+        els.mergeOutputDirInput.title = outDir;
       }
       updateQualityFieldVisibility();
 
       state.lastProbeRevision = Number(snap.merge?.probe?.revision || 0);
+      state.lastHandledMergeJobId = snap.merge?.last_result?.job_id ?? 0;
       applySnapshot(snap);
       await refreshVideos();
       connectSSE();

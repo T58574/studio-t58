@@ -997,6 +997,77 @@ class Database:
             finally:
                 conn.close()
 
+    def get_merged_into_map(
+        self, video_ids: list[int]
+    ) -> dict[int, dict[str, Any]]:
+        """Batch fetch the latest completed merge job each source video belongs to.
+
+        Only counts jobs whose output video is still on disk or already uploaded to YouTube,
+        so deleting an unuploaded merged file makes its source clips mergeable again.
+        """
+        unique_ids = sorted({int(vid) for vid in video_ids if vid})
+        if not unique_ids:
+            return {}
+        with self._lock:
+            conn = _connect(self.db_path)
+            try:
+                placeholders = ",".join("?" for _ in unique_ids)
+                rows = conn.execute(
+                    f"""
+                    SELECT
+                        mp.source_video_id,
+                        mj.id AS job_id,
+                        mj.output_video_id,
+                        mj.output_filename,
+                        mj.output_path,
+                        mj.effective_mode,
+                        mj.completed_at,
+                        ov.status AS output_status,
+                        ov.local_deleted AS output_local_deleted,
+                        ov.path AS output_video_path
+                    FROM merge_parts mp
+                    JOIN merge_jobs mj ON mp.job_id = mj.id
+                    LEFT JOIN videos ov ON ov.id = mj.output_video_id
+                    WHERE mj.status = ?
+                      AND mp.source_video_id IN ({placeholders})
+                    ORDER BY mj.id DESC
+                    """,
+                    [MERGE_STATUS_DONE, *unique_ids],
+                ).fetchall()
+
+                # Cache Path.exists() per output path within this call
+                exists_cache: dict[str, bool] = {}
+                result: dict[int, dict[str, Any]] = {}
+                for r in rows:
+                    sid = int(r["source_video_id"])
+                    if sid in result:
+                        continue
+                    out_status = r["output_status"]
+                    out_deleted = bool(r["output_local_deleted"]) if r["output_local_deleted"] is not None else False
+                    out_path_str = r["output_video_path"] or r["output_path"] or ""
+                    if out_status == STATUS_UPLOADED:
+                        valid = True
+                    elif out_path_str and not out_deleted:
+                        if out_path_str not in exists_cache:
+                            exists_cache[out_path_str] = Path(out_path_str).exists()
+                        valid = exists_cache[out_path_str]
+                    else:
+                        valid = False
+
+                    if not valid:
+                        continue
+
+                    result[sid] = {
+                        "job_id": int(r["job_id"]),
+                        "output_video_id": int(r["output_video_id"]) if r["output_video_id"] is not None else None,
+                        "output_filename": str(r["output_filename"] or ""),
+                        "effective_mode": str(r["effective_mode"] or "copy"),
+                        "completed_at": r["completed_at"],
+                    }
+                return result
+            finally:
+                conn.close()
+
     def reset_interrupted_merges(self) -> int:
         """On startup, mark stale rendering/queued merge jobs as failed."""
         now = utc_now_iso()

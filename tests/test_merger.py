@@ -334,5 +334,78 @@ def test_background_catalog_probe_caches_metadata_and_skips_broken_files(tmp_pat
         mm.schedule_catalog_probe()
         time.sleep(0.05)
         assert len(calls) == prev_calls
+        assert "last_result" in mm.live_state()
     finally:
         mm.shutdown()
+
+
+def test_get_merged_into_map_tracks_existing_and_uploaded_outputs(tmp_path):
+    db = Database(tmp_path / "merged_into.db")
+    s1 = tmp_path / "s1.mp4"
+    s2 = tmp_path / "s2.mp4"
+    s3 = tmp_path / "s3.mp4"
+    out = tmp_path / "combined.mkv"
+    for f in (s1, s2, s3, out):
+        f.write_bytes(b"x" * 100)
+
+    r1 = db.upsert_scanned_file(str(s1), s1.name, "s1", 100, 10.0)
+    r2 = db.upsert_scanned_file(str(s2), s2.name, "s2", 100, 20.0)
+    r3 = db.upsert_scanned_file(str(s3), s3.name, "s3", 100, 30.0)
+
+    job = db.create_merge_job(
+        output_path=str(out),
+        output_filename=out.name,
+        title="Combined",
+        mode="auto",
+        container="mkv",
+        quality="balanced",
+        parts=[
+            {
+                "source_video_id": r1["id"],
+                "source_filename": s1.name,
+                "source_path": str(s1),
+                "source_size": 100,
+                "duration_sec": 30.0,
+                "start_offset_sec": 0.0,
+                "chapter_title": "S1",
+            },
+            {
+                "source_video_id": r2["id"],
+                "source_filename": s2.name,
+                "source_path": str(s2),
+                "source_size": 100,
+                "duration_sec": 40.0,
+                "start_offset_sec": 30.0,
+                "chapter_title": "S2",
+            },
+        ],
+        total_duration_sec=70.0,
+    )
+    out_row = db.register_merged_video(
+        job_id=job["id"],
+        path=str(out),
+        filename=out.name,
+        title="Combined",
+        size=100,
+        mtime=40.0,
+        duration_sec=70.0,
+    )
+    db.update_merge_job_status(job["id"], MERGE_STATUS_DONE, effective_mode="copy", completed=True)
+
+    # 1. While output exists on disk, r1 and r2 map to combined.mkv; r3 and out_row do not
+    m1 = db.get_merged_into_map([r1["id"], r2["id"], r3["id"], out_row["id"]])
+    assert set(m1.keys()) == {r1["id"], r2["id"]}
+    assert m1[r1["id"]]["output_video_id"] == out_row["id"]
+    assert m1[r1["id"]]["output_filename"] == "combined.mkv"
+    assert m1[r1["id"]]["effective_mode"] == "copy"
+
+    # 2. If unuploaded merged output is deleted from disk, sources return to unmerged state
+    out.unlink()
+    m2 = db.get_merged_into_map([r1["id"], r2["id"]])
+    assert m2 == {}
+
+    # 3. Once output is marked uploaded, sources remain marked as merged even without local file
+    db.mark_uploaded(out_row["id"], "yt_combined", 100)
+    m3 = db.get_merged_into_map([r1["id"], r2["id"]])
+    assert set(m3.keys()) == {r1["id"], r2["id"]}
+    assert m3[r2["id"]]["output_video_id"] == out_row["id"]
