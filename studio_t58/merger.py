@@ -826,7 +826,9 @@ class MergeManager:
         pending: list[tuple[int, Path, int, float]],
         ffprobe_bin: str,
     ) -> None:
-        last_notify = time.time()
+        now0 = time.time()
+        last_notify = now0
+        last_rev_bump = now0
         updated_any = False
 
         def _probe_one(item: tuple[int, Path, int, float]) -> tuple[int, int, int, dict[str, Any] | None]:
@@ -860,9 +862,10 @@ class MergeManager:
                         now = time.time()
                         if (now - last_notify) >= 0.45:
                             last_notify = now
-                            if updated_any:
+                            if updated_any and (now - last_rev_bump) >= 3.0:
                                 self._probe_state["revision"] += 1
                                 updated_any = False
+                                last_rev_bump = now
                             should_notify = True
                     if should_notify:
                         self._notify()

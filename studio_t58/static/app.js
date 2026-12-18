@@ -953,7 +953,7 @@
     els.catalogWorkspace.classList.toggle("merge-open", state.mergeDrawerOpen);
     els.toggleMergeDrawerBtn.classList.toggle("is-open", state.mergeDrawerOpen);
     renderMergeDrawer();
-    renderVideoList();
+    syncMergeStateInDom();
   }
 
   function setView(view) {
@@ -1553,7 +1553,46 @@
     const node = els.videoList.querySelector(`[data-video-id="${v.id}"]`);
     if (!node) return;
     const slot = node.querySelector("[data-status-slot]");
-    if (slot) slot.innerHTML = statusBadgeHtml(v);
+    if (!slot) return;
+    const pct = v.size > 0 ? Math.min(100, Math.round((v.bytes_uploaded / v.size) * 100)) : 0;
+    const badgeKey = `${v.status}:${pct}:${v.is_recording ? 1 : 0}:${state.lang}`;
+    if (slot.dataset.badgeKey === badgeKey) return;
+    slot.dataset.badgeKey = badgeKey;
+    slot.innerHTML = statusBadgeHtml(v);
+  }
+
+  function syncMergeStateInDom() {
+    const mergeKeys = new Set(state.mergeTimeline.map((x) => x.key));
+    const refMedia = getMergeReferenceMedia();
+    const byId = new Map(state.videos.map((v) => [v.id, v]));
+    const isTable = state.layout === "table";
+
+    els.videoList.querySelectorAll("[data-video-id]").forEach((node) => {
+      const vid = Number(node.dataset.videoId);
+      const v = byId.get(vid);
+      if (!v) return;
+      const inMerge = mergeKeys.has(v.path);
+      const matchInfo = refMedia && !inMerge ? compareMediaForCopy(v.media_info || null, refMedia, state.mergeContainer) : null;
+
+      node.classList.toggle("in-merge", !isTable && inMerge);
+      node.classList.toggle("is-copy-match", matchInfo?.status === "match");
+      node.classList.toggle("is-copy-mismatch", matchInfo?.status === "mismatch");
+
+      const pillSlot = node.querySelector("[data-copy-pill-slot]");
+      if (pillSlot) {
+        const nextPill = renderCopyMatchPillHtml(matchInfo, inMerge);
+        if (pillSlot.innerHTML !== nextPill) pillSlot.innerHTML = nextPill;
+      }
+
+      const actionsSlot = node.querySelector("[data-actions-slot]");
+      if (actionsSlot) {
+        const actionsKey = `${state.mergeDrawerOpen ? 1 : 0}:${inMerge ? 1 : 0}:${v.status}:${v.exists_on_disk ? 1 : 0}:${v.local_deleted ? 1 : 0}:${v.is_recording ? 1 : 0}:${state.lang}`;
+        if (actionsSlot.dataset.actionsKey !== actionsKey) {
+          actionsSlot.dataset.actionsKey = actionsKey;
+          actionsSlot.innerHTML = isTable ? rowActionsHtml(v, inMerge) : cardActionsHtml(v, inMerge);
+        }
+      }
+    });
   }
 
   function syncSelectionDom() {
@@ -2237,7 +2276,7 @@
       <article class="${cardClasses.join(" ")}" data-video-id="${v.id}"${compatStyleAttr(grp?.palette)}>
         <div class="video-thumb-wrap">
           <button
-            class="video-thumb-btn"
+            class="video-thumb-btn${canOpen ? " has-thumb" : ""}"
             type="button"
             data-open-id="${v.id}"
             title="${escapeHtml(canOpen ? t("openInPlayer") : t("fileMissing"))}"
@@ -2249,7 +2288,7 @@
             </div>
             ${
               canOpen
-                ? `<img class="video-thumb-img" style="position:relative;z-index:1" loading="lazy" decoding="async" alt="" src="${thumbUrlFor(v)}" onerror="this.classList.add('is-broken')" />`
+                ? `<img class="video-thumb-img" style="position:relative;z-index:1" loading="lazy" alt="" src="${thumbUrlFor(v)}" onerror="this.classList.add('is-broken');this.closest('.video-thumb-btn')?.classList.add('is-broken')" />`
                 : ""
             }
             <div class="video-thumb-play" style="z-index:2">
@@ -2315,7 +2354,7 @@
               ? `<div class="video-tech-row tabular">
                   ${compatChip}
                   ${mergedSourcePill}
-                  ${copyPill}
+                  <span data-copy-pill-slot>${copyPill}</span>
                   ${techSpecs ? `<span class="video-tech-specs" title="${escapeHtml(techTip)}">${escapeHtml(techSpecs)}</span>` : ""}
                 </div>`
               : ""
@@ -2324,7 +2363,7 @@
         </div>
 
         <div class="video-card-foot">
-          <div class="video-card-actions">${cardActionsHtml(v, inMerge)}</div>
+          <div class="video-card-actions" data-actions-slot>${cardActionsHtml(v, inMerge)}</div>
         </div>
       </article>
     `;
@@ -2385,7 +2424,7 @@
         </div>
         <div class="row-thumb-box">
           <button
-            class="video-thumb-btn"
+            class="video-thumb-btn${canOpen ? " has-thumb" : ""}"
             type="button"
             data-open-id="${v.id}"
             title="${escapeHtml(canOpen ? t("openInPlayer") : t("fileMissing"))}"
@@ -2394,7 +2433,7 @@
             <div class="video-thumb-fallback" style="font-size:10px">${ICONS.play}</div>
             ${
               canOpen
-                ? `<img class="video-thumb-img" style="position:relative;z-index:1" loading="lazy" decoding="async" alt="" src="${thumbUrlFor(v)}" onerror="this.classList.add('is-broken')" />`
+                ? `<img class="video-thumb-img" style="position:relative;z-index:1" loading="lazy" alt="" src="${thumbUrlFor(v)}" onerror="this.classList.add('is-broken');this.closest('.video-thumb-btn')?.classList.add('is-broken')" />`
                 : ""
             }
           </button>
@@ -2408,14 +2447,14 @@
           <div class="video-sub tabular">
             ${compatChip}
             ${mergedSourcePill}
-            ${copyPill}
+            <span data-copy-pill-slot>${copyPill}</span>
             <span class="video-sub-text" title="${escapeHtml(techTip || subParts.filter(Boolean).join(" · "))}">${escapeHtml(subParts.filter(Boolean).join(" · "))}</span>
           </div>
           ${v.error ? `<div class="video-error">${escapeHtml(v.error)}</div>` : ""}
         </div>
         <div class="video-size tabular">${formatBytes(v.size)}</div>
         <div class="video-status-cell" data-status-slot>${statusBadgeHtml(v)}</div>
-        <div class="video-actions">${rowActionsHtml(v, inMerge)}</div>
+        <div class="video-actions" data-actions-slot>${rowActionsHtml(v, inMerge)}</div>
       </div>
     `;
   }
@@ -2548,7 +2587,7 @@
             }
             ${
               isMulti && exceedsYtLimit && under12hBatch.length >= 2 && under12hBatch.length < mergeableCount
-                ? `<button class="btn btn-amber btn-xs" type="button" data-merge-group-12h="${escapeHtml(sec.id)}">${escapeHtml(t("groupMergeUnder12hBtn", under12hBatch.length))}</button>`
+                ? `<button class="btn btn-amber btn-xs" type="button" data-merge-group-limit="${escapeHtml(sec.id)}">${escapeHtml(t("groupMergeUnder12hBtn", under12hBatch.length))}</button>`
                 : ""
             }
             ${
@@ -2693,14 +2732,20 @@
     }
     if (targets.length < 2) return;
 
-    // If current merge timeline has clips incompatible with this group, start fresh for lossless copy
-    const refMedia = getMergeReferenceMedia();
-    if (refMedia && targets[0].media_info) {
-      const check = compareMediaForCopy(targets[0].media_info, refMedia, "mkv");
-      if (check.status === "mismatch") {
-        state.mergeTimeline = [];
-        state.mergeProbeResult = null;
-        els.mergeFilenameInput.value = "";
+    // When loading a duration-capped batch (<=12h) or incompatible group, start a clean timeline
+    if (maxDurationSec && maxDurationSec > 0) {
+      state.mergeTimeline = [];
+      state.mergeProbeResult = null;
+      els.mergeFilenameInput.value = "";
+    } else {
+      const refMedia = getMergeReferenceMedia();
+      if (refMedia && targets[0].media_info) {
+        const check = compareMediaForCopy(targets[0].media_info, refMedia, "mkv");
+        if (check.status === "mismatch") {
+          state.mergeTimeline = [];
+          state.mergeProbeResult = null;
+          els.mergeFilenameInput.value = "";
+        }
       }
     }
 
@@ -2806,7 +2851,7 @@
       btn.classList.toggle("active", btn.dataset.container === state.mergeContainer);
     });
     if (reprobe && state.mergeTimeline.length > 0) {
-      renderVideoList();
+      syncMergeStateInDom();
       scheduleMergeProbe();
     }
   }
@@ -2855,7 +2900,7 @@
     });
     suggestOutputFilename();
     renderMergeDrawer();
-    renderVideoList();
+    syncMergeStateInDom();
     scheduleMergeProbe();
   }
 
@@ -2874,7 +2919,7 @@
       state.mergeProbeResult = null;
     }
     renderMergeDrawer();
-    renderVideoList();
+    syncMergeStateInDom();
     if (state.mergeTimeline.length) {
       scheduleMergeProbe();
     }
@@ -2942,7 +2987,7 @@
       state.mergeProbing = false;
       renderMergeTimeline();
       renderMergeAnalysis();
-      renderVideoList();
+      syncMergeStateInDom();
       updateMergeButtonState();
     }
   }
@@ -3752,6 +3797,7 @@
     for (const v of picked) addVideoToMergeTimeline(v);
     state.selected.clear();
     state.lastSelectedId = null;
+    syncSelectionDom();
     setMergeDrawerOpen(true);
   });
 
@@ -3792,7 +3838,7 @@
     state.mergeProbeResult = null;
     els.mergeFilenameInput.value = "";
     renderMergeDrawer();
-    renderVideoList();
+    syncMergeStateInDom();
   });
 
   els.mergeTimelineList.addEventListener("input", (e) => {
@@ -3916,7 +3962,7 @@
       state.mergeProbeResult = null;
       els.mergeFilenameInput.value = "";
       renderMergeDrawer();
-      renderVideoList();
+      syncMergeStateInDom();
     } catch (err) {
       toast(err.message, true);
       updateMergeButtonState();
@@ -3999,9 +4045,9 @@
       return;
     }
 
-    const mergeGroup12hBtn = e.target.closest("[data-merge-group-12h]");
-    if (mergeGroup12hBtn) {
-      mergeCompatGroup(mergeGroup12hBtn.dataset.mergeGroup12h, 11.5 * 3600);
+    const mergeGroupLimitBtn = e.target.closest("[data-merge-group-limit]");
+    if (mergeGroupLimitBtn) {
+      mergeCompatGroup(mergeGroupLimitBtn.dataset.mergeGroupLimit, 11.5 * 3600);
       return;
     }
 
