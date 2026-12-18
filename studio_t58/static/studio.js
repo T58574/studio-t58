@@ -1444,7 +1444,7 @@
     }
   });
   els.newManualBtn.addEventListener("click", resetBlankCover);
-  els.openSettingsBtn.addEventListener("click", () => S.openSettings());
+  els.openSettingsBtn.addEventListener("click", () => S.openSettings("covers"));
 
   els.searchResults.addEventListener("click", (e) => {
     const btn = e.target.closest("[data-search-idx]");

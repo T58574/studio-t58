@@ -3,7 +3,7 @@
     en: {
       navCatalog: "Catalog",
       navMerge: "Merge",
-      navStudio: "Film Studio",
+      navStudio: "Cover Maker",
       authChecking: "Checking account…",
       authConnected: "YouTube connected",
       authSignedOut: "Not signed in",
@@ -14,6 +14,7 @@
       quotaLabel: "Quota",
       quotaTooltip: "Default YouTube Data API v3 quota: 6 uploads/day, resets at midnight Pacific Time",
       streamsLabel: "Streams",
+      eventLogShort: "Log",
       settings: "Settings",
       secretsMissingTitle: "client_secrets.json not found",
       secretsMissingDesc: "Place your OAuth Desktop client JSON from Google Cloud Console in the project root (see README.md), then reload the page.",
@@ -25,6 +26,7 @@
       tryNow: "Try now",
       folderPlaceholder: "Path to video folder, e.g. D:\\Videos\\Captures",
       chooseFolder: "Choose folder",
+      chooseFolderShort: "Folder",
       scan: "Scan",
       scanning: "Scanning…",
       includeSubfolders: "Include subfolders",
@@ -40,18 +42,28 @@
       tabActive: "Active",
       tabAll: "All",
       tabNew: "New",
+      tabMerged: "Merged",
       tabWorking: "In progress",
       tabUploaded: "Uploaded",
       tabErrors: "Errors",
       tabHidden: "Hidden",
+      sortDateDesc: "Newest first",
+      sortDateAsc: "Oldest first",
+      sortSizeDesc: "Largest first",
+      sortDurationDesc: "Longest first",
+      sortNameAsc: "Name A–Z",
+      layoutGrid: "Grid view",
+      layoutTable: "Table view",
       hideCompletedLabel: "Hide uploaded & deleted",
       hideCompletedHint: "Keep uploaded and deleted videos out of the main list (still counted in stats)",
       hideCompletedAction: "Archive done",
       hideBtn: "Hide",
+      hideSelected: "Hide selected",
       unhideBtn: "Restore",
       searchPlaceholder: "Search by filename…",
       selectAllNew: "Select all new",
       clearSelection: "Clear selection",
+      shiftSelectHint: "Shift+click selects a range",
       nothingSelected: "Nothing selected",
       selectedCount: (n, size) => `Selected: ${n} (${size})`,
       sendToMerge: "Merge selected",
@@ -64,6 +76,17 @@
       eventLog: "Event log",
       noEvents: "No events yet.",
       settingsTitle: "Settings",
+      settingsTabYoutube: "YouTube & uploads",
+      settingsTabMerge: "Merge & FFmpeg",
+      settingsTabCovers: "Cover Maker",
+      settingsTabCatalog: "Catalog & system",
+      settingsAccountLabel: "Google / YouTube account",
+      settingsMergeDirLabel: "Default merged output folder",
+      settingsLangLabel: "Interface language",
+      settingsMaintenanceTitle: "Catalog maintenance",
+      settingsMaintenanceHint: "Remove stale entries for renamed or deleted unuploaded files, or rebuild video preview thumbnails.",
+      pruneMissingBtn: "Clean missing entries",
+      clearThumbsBtn: "Clear preview cache",
       privacyLabel: "Visibility for new uploads",
       privacyPrivate: "Private (personal archive)",
       privacyUnlisted: "Unlisted",
@@ -77,13 +100,14 @@
       defaultDescLabel: "Default description",
       defaultDescPlaceholder: "Used when a video has no custom description",
       defaultTagsLabel: "Default tags",
+      videoTagsLabel: "Tags",
       tagsPlaceholder: "archive, gameplay, uncut (comma-separated)",
       tagsHint: "Comma-separated tags (up to 500 characters total).",
       ffmpegPathLabel: "FFmpeg path (optional)",
       ffmpegPathPlaceholder: "Auto-detect from PATH or winget",
       kpKeyLabel: "Kinopoisk Unofficial API key",
       kpKeyPlaceholder: "Paste X-API-KEY from kinopoiskapiunofficial.tech",
-      kpKeyHint: "Used by Film Studio to fetch posters, stills, director, cast, ratings, and synopsis.",
+      kpKeyHint: "Used by Cover Maker to fetch posters, stills, director, cast, ratings, and synopsis.",
       coversDirLabel: "Default covers export folder",
       coversDirPlaceholder: "Leave empty to use ./covers",
       studioSearchPlaceholder: "Search film on Kinopoisk, e.g. Iron Man…",
@@ -138,16 +162,24 @@
       signOut: "Sign out",
       cancel: "Cancel",
       save: "Save",
-      deleteModalTitle: "Delete local file from PC?",
-      deleteModalLead: "This video is already on YouTube. Open the preview to verify it before removing the local copy.",
+      deleteModalTitle: "Move local file to Recycle Bin?",
+      deleteModalLead: "This video is already on YouTube. The local file will be moved to the Recycle Bin so you can restore it if needed.",
       deleteFreeSize: (size) => `Will free on disk: ${size}`,
-      deleteSourcesTitle: "Delete source clips from PC?",
-      deleteSourcesLead: "The merged video is already on YouTube. Removing source clips will free disk space while keeping the parts list in history.",
-      deleteSourcesConfirm: "Delete source clips",
+      moveToTrash: "Move to Recycle Bin",
+      deleteSourcesTitle: "Move source clips to Recycle Bin?",
+      deleteSourcesLead: "Source clips will be moved to the Recycle Bin while keeping the composition list in history.",
+      deleteSourcesNotUploadedWarn: "This merged video is not uploaded to YouTube yet. Verify it plays properly before moving source clips to the Recycle Bin.",
+      deleteSourcesConfirm: "Move to Recycle Bin",
+      openMergedVideo: "Open merged video",
+      openInPlayer: "Open in system player",
+      revealInFolder: "Show in folder",
+      addToMergeShort: "+ Merge",
+      inMergeShort: "In merge",
+      deletePartTooltip: "Move this source clip to Recycle Bin",
       openOnYouTube: "Open on YouTube",
       checkInStudio: "Check in Studio",
-      deleteFromPc: "Delete from PC",
-      deletedFromPc: "Deleted from PC",
+      deleteFromPc: "Recycle Bin",
+      deletedFromPc: "Deleted",
       preview: "Preview",
       studio: "Studio",
       pause: "Pause",
@@ -166,30 +198,29 @@
       etaLeft: (dur) => `${dur} left`,
       etaCalc: "calculating…",
       mergedBadge: (n, dur) => (dur ? `Merged · ${n} parts · ${dur}` : `Merged · ${n} parts`),
+      mergedBadgeShort: (n) => `Merged · ${n} parts`,
       partsComposition: (mode) => `Built from source clips (${mode})`,
       partOnDisk: "on disk",
       partDeleted: "deleted",
       partHidden: "hidden",
       copyTimestamps: "Copy timestamps",
       timestampsCopied: "Timestamps copied to clipboard",
-      deleteSourcesBtn: (n) => `Delete source clips (${n})`,
-      deleteSourcesLockedHint: "Source clips can be deleted once the merged video is uploaded to YouTube.",
+      deleteSourcesBtn: (n, size) => `Recycle Bin (${n} · ${size})`,
+      deleteSourcesUnavailableHint: "Source clips cannot be deleted because the merged file is missing and not uploaded.",
       allSourcesDeleted: "All source clips already removed from PC.",
       ffmpegChecking: "Checking FFmpeg…",
       ffmpegReady: (ver) => `FFmpeg ${ver} ready`,
       ffmpegMissing: "FFmpeg not found",
-      ffmpegMissingSub: "Install FFmpeg 9.x (winget install Gyan.FFmpeg) or set its path in Settings.",
-      ffmpegEncoders: (list) => `Hardware/CPU encoders: ${list}`,
-      refreshFfmpeg: "Re-check FFmpeg",
-      mergeLibraryTitle: "Available clips",
-      mergeAddFiles: "+ Add files…",
+      ffmpegMissingSub: "Install FFmpeg (winget install Gyan.FFmpeg) or set its path in Settings.",
+      ffmpegEncoders: (list) => `Encoders: ${list}`,
+      refreshFfmpegShort: "Check",
+      mergeAddFiles: "+ Files…",
       mergeTimelineTitle: "Merge order",
       sortByDate: "By date ↑",
       sortByName: "By name",
       clearList: "Clear",
-      mergeEmptyTitle: "Pick clips on the left to build a big video",
-      mergeEmptySub: "Drag rows to reorder. Identical clips stitch losslessly in seconds; mixed clips render via AMD AMF GPU.",
-      mergeNoLibrary: "No local clips available. Scan a folder in Catalog or click «+ Add files…».",
+      mergeDrawerEmptyTitle: "Pick clips from the catalog",
+      mergeDrawerEmptySub: "Click «+ Merge» on any video card, select multiple videos, or add external files above.",
       mergeOutputDirLabel: "Output folder",
       mergeOutputDirPlaceholder: "Choose where to save merged video",
       mergeFilenameLabel: "Output filename",
@@ -211,12 +242,10 @@
       startMergeBtn: "Render merged video",
       renderingBusy: "Render in progress…",
       probingClips: "Analyzing clip streams with ffprobe…",
-      compatCopyOk: "Compatible streams · instant lossless copy (0% quality loss)",
+      compatCopyOk: "Compatible streams · instant lossless copy (0% loss)",
       compatNeedsGpu: (mode, reason) => `Mixed parameters · GPU render (${mode}) required: ${reason}`,
       mergeSummary: (n, dur, size, free) =>
-        `${n} clips · ${dur} · ${size}` + (free ? ` · Free on drive: ${free}` : ""),
-      addClipBtn: "Add",
-      addedClipBtn: "Added",
+        `${n} clips · ${dur} · ${size}` + (free ? ` · Free: ${free}` : ""),
       toastEnterFolder: "Enter a folder path first",
       toastScanned: (total, fresh) => `Found ${total} videos (${fresh} new)`,
       toastQueued: (n) => `Added to queue: ${n}`,
@@ -227,14 +256,17 @@
       toastPausedAll: "Queue paused",
       toastResumedAll: "Queue resumed",
       toastRetryingQuota: "Trying to resume queue…",
-      toastDeleted: (name, size) => `Deleted from PC: ${name} (${size})`,
+      toastDeleted: (name, size) => `Moved to Recycle Bin: ${name} (${size})`,
       toastHiddenDone: (n) => (n > 0 ? `Archived ${n} completed/deleted videos` : "Nothing to archive"),
+      toastHiddenBatch: (n) => `Hidden ${n} videos`,
       toastVideoHidden: "Video hidden from main list",
       toastVideoRestored: "Video restored to catalog",
       toastMergeStarted: (name) => `Render started: ${name}`,
       toastMergeDone: "Merge finished! Ready to upload in Catalog.",
       toastMergeCancelled: "Render cancellation requested",
-      toastSourcesDeleted: (n, size) => `Deleted ${n} source clips (${size})`,
+      toastSourcesDeleted: (n, size) => `Moved ${n} source clips to Recycle Bin (${size})`,
+      toastPruned: (n) => (n > 0 ? `Removed ${n} missing entries` : "No missing entries found"),
+      toastThumbsCleared: (n) => `Preview cache cleared (${n} files)`,
       toastServerError: (msg) => `Failed to reach local server: ${msg}`,
       units: ["B", "KB", "MB", "GB", "TB"],
       speedUnit: "MB/s",
@@ -246,7 +278,7 @@
     ru: {
       navCatalog: "Каталог",
       navMerge: "Склейка",
-      navStudio: "Киностудия",
+      navStudio: "Создание обложек",
       authChecking: "Проверка аккаунта…",
       authConnected: "YouTube подключён",
       authSignedOut: "Не авторизован",
@@ -257,6 +289,7 @@
       quotaLabel: "Квота",
       quotaTooltip: "Стандартная дневная квота YouTube Data API v3: 6 загрузок в сутки, сброс в полночь по Pacific Time",
       streamsLabel: "Потоки",
+      eventLogShort: "Журнал",
       settings: "Настройки",
       secretsMissingTitle: "Не найден файл client_secrets.json",
       secretsMissingDesc: "Положи OAuth-клиент из Google Cloud Console рядом с программой (смотри инструкцию в README.md), затем обнови страницу.",
@@ -268,6 +301,7 @@
       tryNow: "Попробовать сейчас",
       folderPlaceholder: "Путь к папке с записями, например D:\\Videos\\Captures",
       chooseFolder: "Выбрать папку",
+      chooseFolderShort: "Папка",
       scan: "Сканировать",
       scanning: "Сканирую…",
       includeSubfolders: "Включая подпапки",
@@ -283,30 +317,51 @@
       tabActive: "Активные",
       tabAll: "Все",
       tabNew: "Новые",
+      tabMerged: "Склейки",
       tabWorking: "В работе",
       tabUploaded: "Загружено",
       tabErrors: "Ошибки",
       tabHidden: "Скрытые",
+      sortDateDesc: "Сначала новые",
+      sortDateAsc: "Сначала старые",
+      sortSizeDesc: "По размеру",
+      sortDurationDesc: "По длительности",
+      sortNameAsc: "По имени А–Я",
+      layoutGrid: "Плитка",
+      layoutTable: "Таблица",
       hideCompletedLabel: "Скрывать загруженные и удалённые",
       hideCompletedHint: "Убирает загруженные и удалённые видео из основного списка (статистика сохраняется)",
       hideCompletedAction: "Скрыть завершённые",
       hideBtn: "Скрыть",
+      hideSelected: "Скрыть выбранные",
       unhideBtn: "Вернуть",
       searchPlaceholder: "Поиск по имени файла…",
       selectAllNew: "Выбрать все новые",
       clearSelection: "Снять выбор",
+      shiftSelectHint: "Shift+клик выделяет диапазон",
       nothingSelected: "Ничего не выбрано",
       selectedCount: (n, size) => `Выбрано: ${n} (${size})`,
       sendToMerge: "Склеить выбранные",
       uploadSelected: "Отправить в путь",
       uploadSelectedCount: (n) => `Отправить в путь (${n})`,
       emptyInitialTitle: "Укажи папку и нажми «Сканировать»",
-      emptyInitialSub: "Скрипт сверит файлы с локальной базой и покажет, что уже на YouTube, а что можно отправить в очередь.",
+      emptyInitialSub: "STUDIO-T58 сверит файлы с локальной базой и покажет, что уже на YouTube, а что можно отправить в очередь.",
       emptyFilterTitle: "По этому фильтру ничего нет",
       emptyFilterSub: "Попробуй переключить вкладку, отключить скрытие завершённых или очистить поиск.",
       eventLog: "Журнал событий",
       noEvents: "Событий пока нет.",
       settingsTitle: "Настройки",
+      settingsTabYoutube: "YouTube и загрузки",
+      settingsTabMerge: "Склейка и FFmpeg",
+      settingsTabCovers: "Создание обложек",
+      settingsTabCatalog: "Каталог и система",
+      settingsAccountLabel: "Аккаунт Google / YouTube",
+      settingsMergeDirLabel: "Папка сохранения склеек по умолчанию",
+      settingsLangLabel: "Язык интерфейса",
+      settingsMaintenanceTitle: "Обслуживание каталога",
+      settingsMaintenanceHint: "Удалить пустые записи переименованных/удалённых файлов или пересоздать миниатюры превью.",
+      pruneMissingBtn: "Очистить пустые записи",
+      clearThumbsBtn: "Сбросить кэш превью",
       privacyLabel: "Доступ для новых видео",
       privacyPrivate: "Приватное (личный архив)",
       privacyUnlisted: "По ссылке (unlisted)",
@@ -320,13 +375,14 @@
       defaultDescLabel: "Описание по умолчанию",
       defaultDescPlaceholder: "Используется, если у видео не задано своё описание",
       defaultTagsLabel: "Теги по умолчанию",
+      videoTagsLabel: "Теги",
       tagsPlaceholder: "архив, геймплей, запись (через запятую)",
       tagsHint: "Теги через запятую (до 500 символов суммарно).",
       ffmpegPathLabel: "Путь к FFmpeg (необязательно)",
       ffmpegPathPlaceholder: "Автопоиск из PATH или winget",
       kpKeyLabel: "API-ключ Kinopoisk Unofficial",
       kpKeyPlaceholder: "Вставь X-API-KEY с kinopoiskapiunofficial.tech",
-      kpKeyHint: "Нужен Киностудии для автопоиска постеров, кадров, режиссёра, актёров, рейтингов и описания.",
+      kpKeyHint: "Нужен разделу «Создание обложек» для поиска постеров, кадров, режиссёра, актёров, рейтингов и описания.",
       coversDirLabel: "Папка сохранения обложек по умолчанию",
       coversDirPlaceholder: "По умолчанию используется ./covers",
       studioSearchPlaceholder: "Найти фильм на Кинопоиске, например: Железный человек…",
@@ -381,16 +437,24 @@
       signOut: "Выйти из Google",
       cancel: "Отмена",
       save: "Сохранить",
-      deleteModalTitle: "Удалить файл с компьютера?",
-      deleteModalLead: "Видео уже загружено на YouTube. Убедись, что предпросмотр открывается, прежде чем удалять оригинал.",
+      deleteModalTitle: "Переместить файл в Корзину?",
+      deleteModalLead: "Видео уже загружено на YouTube. Локальный файл уйдёт в Корзину Windows — при необходимости его можно восстановить.",
       deleteFreeSize: (size) => `Освободится на диске: ${size}`,
-      deleteSourcesTitle: "Удалить исходные куски с ПК?",
-      deleteSourcesLead: "Склеенное видео уже на YouTube. Удаление исходников освободит диск, а список кусков останется в истории.",
-      deleteSourcesConfirm: "Удалить исходники",
+      moveToTrash: "В Корзину",
+      deleteSourcesTitle: "Переместить исходники в Корзину?",
+      deleteSourcesLead: "Исходные клипы уйдут в Корзину Windows, а состав склейки и таймкоды останутся в истории.",
+      deleteSourcesNotUploadedWarn: "Склеенное видео ещё не загружено на YouTube. Проверь, что готовый файл открывается без ошибок. Исходники попадут в Корзину Windows.",
+      deleteSourcesConfirm: "В Корзину",
+      openMergedVideo: "Открыть склейку",
+      openInPlayer: "Открыть в плеере",
+      revealInFolder: "Показать в папке",
+      addToMergeShort: "+ Склейка",
+      inMergeShort: "В склейке",
+      deletePartTooltip: "Отправить этот исходник в Корзину",
       openOnYouTube: "Открыть на YouTube",
       checkInStudio: "Проверить в Studio",
-      deleteFromPc: "Удалить с ПК",
-      deletedFromPc: "Удалено с ПК",
+      deleteFromPc: "В Корзину",
+      deletedFromPc: "Удалено",
       preview: "Предпросмотр",
       studio: "Studio",
       pause: "Пауза",
@@ -409,30 +473,29 @@
       etaLeft: (dur) => `осталось ${dur}`,
       etaCalc: "расчёт…",
       mergedBadge: (n, dur) => (dur ? `Склейка · ${n} ч. · ${dur}` : `Склейка · ${n} ч.`),
-      partsComposition: (mode) => `Состав большого видео (${mode})`,
+      mergedBadgeShort: (n) => `Склейка · ${n} ч.`,
+      partsComposition: (mode) => `Состав склейки (${mode})`,
       partOnDisk: "на диске",
       partDeleted: "удалён",
       partHidden: "скрыт",
       copyTimestamps: "Копировать таймкоды",
       timestampsCopied: "Таймкоды скопированы",
-      deleteSourcesBtn: (n) => `Удалить исходники (${n})`,
-      deleteSourcesLockedHint: "Удалить исходники можно после загрузки склеенного видео на YouTube.",
+      deleteSourcesBtn: (n, size) => `Исходники в Корзину (${n} · ${size})`,
+      deleteSourcesUnavailableHint: "Нельзя удалить исходники: склеенный файл отсутствует и не загружен на YouTube.",
       allSourcesDeleted: "Все исходники уже удалены с ПК.",
       ffmpegChecking: "Проверка FFmpeg…",
       ffmpegReady: (ver) => `FFmpeg ${ver} готов`,
       ffmpegMissing: "FFmpeg не найден",
-      ffmpegMissingSub: "Установи FFmpeg 9.x (winget install Gyan.FFmpeg) или укажи путь в настройках.",
+      ffmpegMissingSub: "Установи FFmpeg (winget install Gyan.FFmpeg) или укажи путь в настройках.",
       ffmpegEncoders: (list) => `Энкодеры: ${list}`,
-      refreshFfmpeg: "Проверить FFmpeg",
-      mergeLibraryTitle: "Доступные видео",
-      mergeAddFiles: "+ Добавить файлы…",
+      refreshFfmpegShort: "Проверить",
+      mergeAddFiles: "+ Файлы…",
       mergeTimelineTitle: "Порядок склейки",
       sortByDate: "По дате ↑",
       sortByName: "По имени",
       clearList: "Очистить",
-      mergeEmptyTitle: "Выбери клипы слева, чтобы собрать большое видео",
-      mergeEmptySub: "Перетаскивай строки для смены порядка. Одинаковые записи склеятся без перекодирования за секунды, разные — через GPU AMD AMF.",
-      mergeNoLibrary: "Нет локальных файлов. Просканируй папку в Каталоге или нажми «+ Добавить файлы…».",
+      mergeDrawerEmptyTitle: "Выбери видео из каталога",
+      mergeDrawerEmptySub: "Нажми «+ Склейка» на карточке, выдели несколько видео галочками или добавь файлы кнопкой сверху.",
       mergeOutputDirLabel: "Куда сохранить",
       mergeOutputDirPlaceholder: "Выбери папку для готового видео",
       mergeFilenameLabel: "Имя файла",
@@ -454,12 +517,10 @@
       startMergeBtn: "Запустить склейку",
       renderingBusy: "Идёт рендер…",
       probingClips: "Анализирую потоки через ffprobe…",
-      compatCopyOk: "Потоки совместимы · мгновенная склейка без перекодирования (0% потерь)",
+      compatCopyOk: "Потоки совместимы · мгновенная склейка без потерь",
       compatNeedsGpu: (mode, reason) => `Разные параметры · нужен GPU-рендер (${mode}): ${reason}`,
       mergeSummary: (n, dur, size, free) =>
-        `${n} клипов · ${dur} · ${size}` + (free ? ` · Свободно на диске: ${free}` : ""),
-      addClipBtn: "Добавить",
-      addedClipBtn: "В списке",
+        `${n} клипов · ${dur} · ${size}` + (free ? ` · Свободно: ${free}` : ""),
       toastEnterFolder: "Укажи путь к папке с видео",
       toastScanned: (total, fresh) => `Найдено видео: ${total}, новых: ${fresh}`,
       toastQueued: (n) => `Отправлено в очередь: ${n}`,
@@ -470,14 +531,17 @@
       toastPausedAll: "Очередь поставлена на паузу",
       toastResumedAll: "Очередь возобновлена",
       toastRetryingQuota: "Пробую продолжить очередь…",
-      toastDeleted: (name, size) => `Удалено с ПК: ${name} (${size})`,
+      toastDeleted: (name, size) => `В Корзине: ${name} (${size})`,
       toastHiddenDone: (n) => (n > 0 ? `Скрыто завершённых/удалённых видео: ${n}` : "Скрывать нечего"),
+      toastHiddenBatch: (n) => `Скрыто видео: ${n}`,
       toastVideoHidden: "Видео скрыто из основного списка",
       toastVideoRestored: "Видео возвращено в каталог",
       toastMergeStarted: (name) => `Склейка запущена: ${name}`,
       toastMergeDone: "Склейка завершена! Готовое видео появилось в каталоге.",
       toastMergeCancelled: "Запрошена отмена рендера",
-      toastSourcesDeleted: (n, size) => `Удалено исходников: ${n} (${size})`,
+      toastSourcesDeleted: (n, size) => `Исходников в Корзине: ${n} (${size})`,
+      toastPruned: (n) => (n > 0 ? `Удалено пустых записей: ${n}` : "Пустых записей не найдено"),
+      toastThumbsCleared: (n) => `Кэш превью очищен (${n} файлов)`,
       toastServerError: (msg) => `Не удалось подключиться к серверу: ${msg}`,
       units: ["Б", "КБ", "МБ", "ГБ", "ТБ"],
       speedUnit: "МБ/с",
@@ -488,24 +552,40 @@
     },
   };
 
+  const ICONS = {
+    film: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"></rect><line x1="7" y1="4" x2="7" y2="20"></line><line x1="17" y1="4" x2="17" y2="20"></line><line x1="2" y1="9" x2="7" y2="9"></line><line x1="2" y1="15" x2="7" y2="15"></line><line x1="17" y1="9" x2="22" y2="9"></line><line x1="17" y1="15" x2="22" y2="15"></line></svg>`,
+    play: `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>`,
+    folder: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>`,
+    edit: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>`,
+    trash: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>`,
+  };
+
   const state = {
     lang: localStorage.getItem("studio_t58_lang") || "en",
     langPromptShown: false,
     desktopMode: false,
     view: "catalog",
+    layout: localStorage.getItem("studio_t58_layout") || "grid",
+    sort: localStorage.getItem("studio_t58_sort") || "date_desc",
+    mergeDrawerOpen: false,
+    thumbNonce: 1,
     snapshot: null,
     videos: [],
     selected: new Set(),
-    expandedParts: new Set(),
+    lastSelectedId: null,
     filter: "all",
     hideCompleted: true,
     search: "",
     pendingDeleteId: null,
     pendingDeleteSourcesId: null,
+    pendingDeleteSourcesPartIds: null,
+    activePartsVideoId: null,
     editingMetaId: null,
+    activeSettingsTab: "youtube",
+    lastSeenErrorTs: null,
+    logDrawerOpen: false,
 
-    // Merge workspace state
-    mergeSearch: "",
+    // Embedded merge drawer state
     mergeTimeline: [], // [{ key, video_id, path, filename, size, mtime, chapter_title, probed }]
     mergeContainer: "mkv",
     mergeProbeResult: null,
@@ -513,17 +593,23 @@
     mergeProbeTimer: null,
     mergeOutputDirTouched: false,
     dragIndex: null,
-    wasRendering: false,
   };
 
   const els = {
     authBadge: document.getElementById("authBadge"),
     authLabel: document.getElementById("authLabel"),
     authActionBtn: document.getElementById("authActionBtn"),
-    mergeNavDot: document.getElementById("mergeNavDot"),
+    headerMergePill: document.getElementById("headerMergePill"),
+    headerMergeText: document.getElementById("headerMergeText"),
     totalSpeed: document.getElementById("totalSpeed"),
     quotaValue: document.getElementById("quotaValue"),
     quotaReset: document.getElementById("quotaReset"),
+    logDrawerBtn: document.getElementById("logDrawerBtn"),
+    eventsCount: document.getElementById("eventsCount"),
+    eventsCountDrawer: document.getElementById("eventsCountDrawer"),
+    logErrorDot: document.getElementById("logErrorDot"),
+    logDrawer: document.getElementById("logDrawer"),
+    eventsList: document.getElementById("eventsList"),
     secretsBanner: document.getElementById("secretsBanner"),
     quotaBanner: document.getElementById("quotaBanner"),
     quotaBannerTitle: document.getElementById("quotaBannerTitle"),
@@ -539,14 +625,17 @@
     pauseAllBtn: document.getElementById("pauseAllBtn"),
     resumeAllBtn: document.getElementById("resumeAllBtn"),
     catalogView: document.getElementById("catalogView"),
-    mergeView: document.getElementById("mergeView"),
     studioView: document.getElementById("studioView"),
+    catalogWorkspace: document.getElementById("catalogWorkspace"),
     folderInput: document.getElementById("folderInput"),
     recursiveCheckbox: document.getElementById("recursiveCheckbox"),
     pickFolderBtn: document.getElementById("pickFolderBtn"),
     scanBtn: document.getElementById("scanBtn"),
+    toggleMergeDrawerBtn: document.getElementById("toggleMergeDrawerBtn"),
+    mergeToggleCount: document.getElementById("mergeToggleCount"),
     statUploadedBytes: document.getElementById("statUploadedBytes"),
     statFreedBytes: document.getElementById("statFreedBytes"),
+    sortSelect: document.getElementById("sortSelect"),
     hideCompletedCheckbox: document.getElementById("hideCompletedCheckbox"),
     hideCompletedBtn: document.getElementById("hideCompletedBtn"),
     videoList: document.getElementById("videoList"),
@@ -554,20 +643,23 @@
     selectNewBtn: document.getElementById("selectNewBtn"),
     clearSelectionBtn: document.getElementById("clearSelectionBtn"),
     selectionSummary: document.getElementById("selectionSummary"),
-    sendToMergeBtn: document.getElementById("sendToMergeBtn"),
-    enqueueSelectedBtn: document.getElementById("enqueueSelectedBtn"),
-    eventsList: document.getElementById("eventsList"),
-    eventsCount: document.getElementById("eventsCount"),
 
-    // Merge view elements
+    // Floating Selection Dock
+    selectionDock: document.getElementById("selectionDock"),
+    dockSummary: document.getElementById("dockSummary"),
+    sendToMergeBtn: document.getElementById("sendToMergeBtn"),
+    dockHideBtn: document.getElementById("dockHideBtn"),
+    enqueueSelectedBtn: document.getElementById("enqueueSelectedBtn"),
+    dockClearBtn: document.getElementById("dockClearBtn"),
+
+    // Embedded Merge Drawer elements
+    mergeDrawer: document.getElementById("mergeDrawer"),
+    closeMergeDrawerBtn: document.getElementById("closeMergeDrawerBtn"),
     ffmpegDot: document.getElementById("ffmpegDot"),
     ffmpegStatusTitle: document.getElementById("ffmpegStatusTitle"),
     ffmpegStatusSub: document.getElementById("ffmpegStatusSub"),
     refreshFfmpegBtn: document.getElementById("refreshFfmpegBtn"),
-    mergeLibraryCount: document.getElementById("mergeLibraryCount"),
     mergeAddFilesBtn: document.getElementById("mergeAddFilesBtn"),
-    mergeSearchInput: document.getElementById("mergeSearchInput"),
-    mergeSourceList: document.getElementById("mergeSourceList"),
     mergeTimelineCount: document.getElementById("mergeTimelineCount"),
     mergeSortDateBtn: document.getElementById("mergeSortDateBtn"),
     mergeSortNameBtn: document.getElementById("mergeSortNameBtn"),
@@ -586,20 +678,43 @@
     mergeSummaryMetrics: document.getElementById("mergeSummaryMetrics"),
     startMergeBtn: document.getElementById("startMergeBtn"),
 
-    // Modals
+    // Settings Modal
     settingsBtn: document.getElementById("settingsBtn"),
     settingsModal: document.getElementById("settingsModal"),
+    settingsAccountStatus: document.getElementById("settingsAccountStatus"),
+    logoutBtn: document.getElementById("logoutBtn"),
     langModal: document.getElementById("langModal"),
     privacySelect: document.getElementById("privacySelect"),
     chunkSelect: document.getElementById("chunkSelect"),
     defaultDescInput: document.getElementById("defaultDescInput"),
     defaultTagsInput: document.getElementById("defaultTagsInput"),
     ffmpegPathInput: document.getElementById("ffmpegPathInput"),
+    settingsRefreshFfmpegBtn: document.getElementById("settingsRefreshFfmpegBtn"),
+    settingsFfmpegHint: document.getElementById("settingsFfmpegHint"),
+    settingsMergeDirInput: document.getElementById("settingsMergeDirInput"),
+    settingsPickMergeDirBtn: document.getElementById("settingsPickMergeDirBtn"),
+    settingsMergeContainerSelect: document.getElementById("settingsMergeContainerSelect"),
+    settingsMergeQualitySelect: document.getElementById("settingsMergeQualitySelect"),
+    settingsMergeModeSelect: document.getElementById("settingsMergeModeSelect"),
+    settingsMergeChaptersCheck: document.getElementById("settingsMergeChaptersCheck"),
+    settingsMergeAutoHideCheck: document.getElementById("settingsMergeAutoHideCheck"),
     kinopoiskKeyInput: document.getElementById("kinopoiskKeyInput"),
     coversDirInput: document.getElementById("coversDirInput"),
-    settingsFfmpegHint: document.getElementById("settingsFfmpegHint"),
+    settingsPickCoversDirBtn: document.getElementById("settingsPickCoversDirBtn"),
+    settingsRecursiveCheck: document.getElementById("settingsRecursiveCheck"),
+    settingsHideCompletedCheck: document.getElementById("settingsHideCompletedCheck"),
+    pruneMissingBtn: document.getElementById("pruneMissingBtn"),
+    clearThumbsBtn: document.getElementById("clearThumbsBtn"),
     saveSettingsBtn: document.getElementById("saveSettingsBtn"),
-    logoutBtn: document.getElementById("logoutBtn"),
+
+    // Parts Modal
+    partsModal: document.getElementById("partsModal"),
+    partsModalTitle: document.getElementById("partsModalTitle"),
+    partsModalModeBadge: document.getElementById("partsModalModeBadge"),
+    partsModalBody: document.getElementById("partsModalBody"),
+    partsModalFoot: document.getElementById("partsModalFoot"),
+
+    // Meta & Delete Modals
     metaModal: document.getElementById("metaModal"),
     metaTitleInput: document.getElementById("metaTitleInput"),
     metaDescInput: document.getElementById("metaDescInput"),
@@ -613,7 +728,10 @@
     deleteStudioLink: document.getElementById("deleteStudioLink"),
     confirmDeleteBtn: document.getElementById("confirmDeleteBtn"),
     deleteSourcesModal: document.getElementById("deleteSourcesModal"),
+    deleteSourcesLead: document.getElementById("deleteSourcesLead"),
+    deleteSourcesWarn: document.getElementById("deleteSourcesWarn"),
     deleteSourcesList: document.getElementById("deleteSourcesList"),
+    deleteSourcesOpenMergedBtn: document.getElementById("deleteSourcesOpenMergedBtn"),
     confirmDeleteSourcesBtn: document.getElementById("confirmDeleteSourcesBtn"),
     toastContainer: document.getElementById("toastContainer"),
   };
@@ -663,7 +781,8 @@
     applyStaticTranslations();
     if (state.snapshot) applySnapshot(state.snapshot);
     renderVideoList();
-    renderMergeWorkspace();
+    renderMergeDrawer();
+    if (state.activePartsVideoId) renderPartsModal(state.activePartsVideoId);
     bridgeListeners.lang.forEach((fn) => {
       try { fn(lang); } catch (_) {}
     });
@@ -678,27 +797,58 @@
     }
   }
 
+  function setMergeDrawerOpen(open) {
+    state.mergeDrawerOpen = Boolean(open);
+    els.mergeDrawer.classList.toggle("hidden", !state.mergeDrawerOpen);
+    els.catalogWorkspace.classList.toggle("merge-open", state.mergeDrawerOpen);
+    els.toggleMergeDrawerBtn.classList.toggle("is-open", state.mergeDrawerOpen);
+    renderMergeDrawer();
+    renderVideoList();
+  }
+
   function setView(view) {
-    const allowed = ["catalog", "merge", "studio"];
-    state.view = allowed.includes(view) ? view : "catalog";
+    if (view === "merge") {
+      setView("catalog");
+      setMergeDrawerOpen(true);
+      return;
+    }
+    state.view = view === "studio" ? "studio" : "catalog";
     document.querySelectorAll(".view-tab").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.view === state.view);
     });
     els.catalogView.classList.toggle("hidden", state.view !== "catalog");
-    els.mergeView.classList.toggle("hidden", state.view !== "merge");
     if (els.studioView) {
       els.studioView.classList.toggle("hidden", state.view !== "studio");
+    }
+    if (state.view !== "catalog") {
+      els.selectionDock.classList.add("hidden");
+    } else {
+      updateSelectionBar();
     }
     if (state.snapshot?.auth) {
       const showSecretsWarn = !state.snapshot.auth.has_secrets && state.view !== "studio";
       els.secretsBanner.classList.toggle("hidden", !showSecretsWarn);
     }
-    if (state.view === "merge") {
-      renderMergeWorkspace();
-    }
     bridgeListeners.view.forEach((fn) => {
       try { fn(state.view); } catch (_) {}
     });
+  }
+
+  function setLayout(layout) {
+    state.layout = layout === "table" ? "table" : "grid";
+    localStorage.setItem("studio_t58_layout", state.layout);
+    document.querySelectorAll("[data-layout]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.layout === state.layout);
+    });
+    renderVideoList();
+  }
+
+  function setSort(sort) {
+    const allowed = ["date_desc", "date_asc", "size_desc", "duration_desc", "name_asc"];
+    state.sort = allowed.includes(sort) ? sort : "date_desc";
+    localStorage.setItem("studio_t58_sort", state.sort);
+    if (els.sortSelect) els.sortSelect.value = state.sort;
+    renderVideoList();
   }
 
   function formatBytes(bytes) {
@@ -729,6 +879,16 @@
     if (h > 0) return `${h}${d.durH} ${m}${d.durM}`;
     if (m > 0) return `${m}${d.durM} ${s}${d.durS}`;
     return `${s}${d.durS}`;
+  }
+
+  function formatDurationBadge(sec) {
+    if (!sec || sec <= 0 || Number.isNaN(sec)) return "";
+    const total = Math.round(sec);
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    return `${m}:${String(s).padStart(2, "0")}`;
   }
 
   function formatTimestamp(sec, forceHours = false) {
@@ -785,10 +945,14 @@
     return data;
   }
 
-  function isSelectable(v) {
-    if (v.is_recording) return false;
-    if (!v.exists_on_disk) return false;
+  function isUploadable(v) {
+    if (v.is_recording || !v.exists_on_disk) return false;
     return v.status === "new" || v.status === "paused" || v.status === "error";
+  }
+
+  function isSelectable(v) {
+    if (v.hidden || v.is_recording) return false;
+    return v.status !== "uploading" && v.status !== "queued";
   }
 
   function isCompletedOrGone(v) {
@@ -824,15 +988,19 @@
     const auth = snap.auth || {};
     els.secretsBanner.classList.toggle("hidden", Boolean(auth.has_secrets) || state.view === "studio");
     if (auth.authenticated) {
+      const chName = auth.channel?.title || t("authConnected");
       els.authBadge.classList.add("ok");
-      els.authLabel.textContent = auth.channel?.title || t("authConnected");
+      els.authLabel.textContent = chName;
       els.authActionBtn.classList.add("hidden");
       els.logoutBtn.classList.remove("hidden");
+      if (els.settingsAccountStatus) els.settingsAccountStatus.textContent = chName;
     } else {
+      const errText = auth.error || t("authSignedOut");
       els.authBadge.classList.remove("ok");
-      els.authLabel.textContent = auth.error || t("authSignedOut");
+      els.authLabel.textContent = errText;
       els.authActionBtn.classList.toggle("hidden", !auth.has_secrets);
       els.logoutBtn.classList.add("hidden");
+      if (els.settingsAccountStatus) els.settingsAccountStatus.textContent = errText;
     }
 
     // Config sync
@@ -919,9 +1087,12 @@
 
   function renderActiveMerge(mergeLive) {
     const active = mergeLive?.active || null;
-    els.mergeNavDot.classList.toggle("hidden", !active);
+    els.headerMergePill.classList.toggle("hidden", !active);
     els.activeMergeSection.classList.toggle("hidden", !active);
     if (!active) return;
+
+    const pct = Number(active.percent || 0);
+    els.headerMergeText.textContent = `${pct.toFixed(0)}%`;
 
     const modeLabel = String(active.effective_mode || "copy").toUpperCase();
     els.activeMergeModeBadge.textContent = modeLabel;
@@ -944,11 +1115,11 @@
           ${fpsPart}
           ${speedPart}
           <span>${escapeHtml(eta)}</span>
-          <span class="active-percent">${Number(active.percent || 0).toFixed(1)}%</span>
+          <span class="active-percent">${pct.toFixed(1)}%</span>
         </div>
       </div>
       <div class="progress-track">
-        <div class="progress-fill" style="width: ${Math.min(100, Number(active.percent || 0))}%"></div>
+        <div class="progress-fill" style="width: ${Math.min(100, pct)}%"></div>
       </div>
     `;
   }
@@ -1013,7 +1184,17 @@
   }
 
   function renderEvents(events) {
-    els.eventsCount.textContent = String(events.length);
+    const countStr = String(events.length);
+    els.eventsCount.textContent = countStr;
+    if (els.eventsCountDrawer) els.eventsCountDrawer.textContent = countStr;
+
+    const latestErr = events.find((ev) => ev.level === "error");
+    if (latestErr && latestErr.ts !== state.lastSeenErrorTs && !state.logDrawerOpen) {
+      els.logErrorDot.classList.remove("hidden");
+    } else if (!latestErr) {
+      els.logErrorDot.classList.add("hidden");
+    }
+
     if (!events.length) {
       els.eventsList.innerHTML = `<div class="event-item">${escapeHtml(t("noEvents"))}</div>`;
       return;
@@ -1038,13 +1219,14 @@
   function filteredVideos() {
     const q = state.search.trim().toLowerCase();
     return state.videos.filter((v) => {
-      if (q && !v.filename.toLowerCase().includes(q) && !v.title.toLowerCase().includes(q)) {
+      if (q && !v.filename.toLowerCase().includes(q) && !(v.title || "").toLowerCase().includes(q)) {
         return false;
       }
       if (state.filter === "hidden") return Boolean(v.hidden);
       if (v.hidden) return false;
 
       if (state.filter === "new") return v.status === "new" && v.exists_on_disk;
+      if (state.filter === "merged") return Boolean(v.merge_info?.parts?.length);
       if (state.filter === "working") {
         return v.status === "queued" || v.status === "uploading" || v.status === "paused";
       }
@@ -1059,6 +1241,29 @@
     });
   }
 
+  function sortedFilteredVideos() {
+    const list = [...filteredVideos()];
+    switch (state.sort) {
+      case "date_asc":
+        list.sort((a, b) => (a.mtime || 0) - (b.mtime || 0));
+        break;
+      case "size_desc":
+        list.sort((a, b) => (b.size || 0) - (a.size || 0));
+        break;
+      case "duration_desc":
+        list.sort((a, b) => (b.duration_sec || 0) - (a.duration_sec || 0));
+        break;
+      case "name_asc":
+        list.sort((a, b) => (a.filename || "").localeCompare(b.filename || "", undefined, { numeric: true, sensitivity: "base" }));
+        break;
+      case "date_desc":
+      default:
+        list.sort((a, b) => (b.mtime || 0) - (a.mtime || 0));
+        break;
+    }
+    return list;
+  }
+
   function updateCounts() {
     const visible = state.videos.filter((v) => !v.hidden);
     const activeCount = state.hideCompleted
@@ -1067,6 +1272,7 @@
     const counts = {
       all: activeCount,
       new: visible.filter((v) => v.status === "new" && v.exists_on_disk).length,
+      merged: visible.filter((v) => Boolean(v.merge_info?.parts?.length)).length,
       working: visible.filter((v) => ["queued", "uploading", "paused"].includes(v.status)).length,
       uploaded: visible.filter((v) => v.status === "uploaded").length,
       error: visible.filter((v) => v.status === "error").length,
@@ -1085,7 +1291,7 @@
   }
 
   function updateSelectionBar() {
-    const validIds = new Set(state.videos.filter((v) => !v.hidden && isSelectable(v)).map((v) => v.id));
+    const validIds = new Set(state.videos.filter((v) => isSelectable(v)).map((v) => v.id));
     for (const id of [...state.selected]) {
       if (!validIds.has(id)) state.selected.delete(id);
     }
@@ -1093,19 +1299,27 @@
     const selectedVideos = state.videos.filter((v) => state.selected.has(v.id));
     const count = selectedVideos.length;
     const totalBytes = selectedVideos.reduce((acc, v) => acc + (v.size || 0), 0);
+    const uploadableCount = selectedVideos.filter((v) => isUploadable(v)).length;
+    const mergeableCount = selectedVideos.filter((v) => v.exists_on_disk && !v.is_recording).length;
 
     if (count === 0) {
-      els.selectionSummary.textContent = t("nothingSelected");
+      els.selectionSummary.textContent = t("shiftSelectHint");
+      els.clearSelectionBtn.classList.add("hidden");
+      els.selectionDock.classList.add("hidden");
       els.enqueueSelectedBtn.textContent = t("uploadSelected");
       els.enqueueSelectedBtn.disabled = true;
-      els.clearSelectionBtn.classList.add("hidden");
       els.sendToMergeBtn.classList.add("hidden");
     } else {
-      els.selectionSummary.textContent = t("selectedCount", count, formatBytes(totalBytes));
-      els.enqueueSelectedBtn.textContent = t("uploadSelectedCount", count);
-      els.enqueueSelectedBtn.disabled = false;
+      const summary = t("selectedCount", count, formatBytes(totalBytes));
+      els.selectionSummary.textContent = summary;
       els.clearSelectionBtn.classList.remove("hidden");
-      els.sendToMergeBtn.classList.toggle("hidden", count < 2);
+
+      els.dockSummary.textContent = summary;
+      els.enqueueSelectedBtn.textContent =
+        uploadableCount > 0 ? t("uploadSelectedCount", uploadableCount) : t("uploadSelected");
+      els.enqueueSelectedBtn.disabled = uploadableCount === 0;
+      els.sendToMergeBtn.classList.toggle("hidden", mergeableCount < 2);
+      els.selectionDock.classList.toggle("hidden", state.view !== "catalog");
     }
   }
 
@@ -1132,14 +1346,30 @@
     }
   }
 
-  function rowActionsHtml(v) {
+  function thumbUrlFor(v) {
+    return `/api/videos/${v.id}/thumb?v=${state.thumbNonce}_${Math.round(v.mtime || 0)}`;
+  }
+
+  function cardActionsHtml(v, inMerge) {
     if (v.hidden) {
-      return `<button class="btn btn-secondary btn-xs" data-unhide-id="${v.id}" type="button">${escapeHtml(t("unhideBtn"))}</button>`;
+      return `
+        <div class="card-action-group">
+          <button class="btn btn-secondary btn-xs" data-unhide-id="${v.id}" type="button">${escapeHtml(t("unhideBtn"))}</button>
+        </div>
+      `;
     }
     if (v.is_recording) {
       return `<span class="deleted-tag">${escapeHtml(t("fileRecording"))}</span>`;
     }
-    const hideBtn = `<button class="btn btn-ghost btn-xs" data-hide-id="${v.id}" type="button" title="${escapeHtml(t("hideBtn"))}">${escapeHtml(t("hideBtn"))}</button>`;
+
+    const mergeBtn =
+      state.mergeDrawerOpen && v.exists_on_disk
+        ? `<button class="btn ${inMerge ? "btn-amber" : "btn-secondary"} btn-xs" data-toggle-merge-vid="${v.id}" type="button">${escapeHtml(
+            inMerge ? t("inMergeShort") : t("addToMergeShort")
+          )}</button>`
+        : "";
+
+    const hideBtn = `<button class="btn btn-ghost btn-xs" data-hide-id="${v.id}" type="button">${escapeHtml(t("hideBtn"))}</button>`;
 
     if (v.status === "uploaded" && v.youtube_id) {
       const watchUrl = `https://youtu.be/${encodeURIComponent(v.youtube_id)}`;
@@ -1149,90 +1379,263 @@
           ? `<button class="btn btn-danger btn-xs" data-delete-id="${v.id}" type="button">${escapeHtml(t("deleteFromPc"))}</button>`
           : `<span class="deleted-tag">${escapeHtml(t("deletedFromPc"))}</span>`;
       return `
+        <div class="card-action-group">
+          <a class="btn btn-secondary btn-xs" data-external-link href="${watchUrl}" target="_blank" rel="noopener">${escapeHtml(t("preview"))}</a>
+          <a class="btn btn-ghost btn-xs" data-external-link href="${studioUrl}" target="_blank" rel="noopener">${escapeHtml(t("studio"))}</a>
+          ${mergeBtn}
+        </div>
+        <div class="card-action-group">
+          ${deletePart}
+          ${hideBtn}
+        </div>
+      `;
+    }
+
+    if (v.status === "uploading" || v.status === "queued") {
+      return `
+        <div class="card-action-group">
+          <button class="btn btn-secondary btn-xs" data-pause-id="${v.id}" type="button">${escapeHtml(t("pause"))}</button>
+        </div>
+      `;
+    }
+
+    if (!v.exists_on_disk) {
+      return `
+        <span class="deleted-tag">${escapeHtml(t("fileMissing"))}</span>
+        <div class="card-action-group">${hideBtn}</div>
+      `;
+    }
+
+    const label = v.bytes_uploaded > 0 ? t("resume") : t("addToQueue");
+    return `
+      <div class="card-action-group">
+        <button class="btn btn-secondary btn-xs" data-queue-id="${v.id}" type="button">${escapeHtml(label)}</button>
+        ${mergeBtn}
+      </div>
+      <div class="card-action-group">
+        ${hideBtn}
+      </div>
+    `;
+  }
+
+  function rowActionsHtml(v, inMerge) {
+    const revealBtn = v.exists_on_disk
+      ? `<button class="btn btn-ghost btn-icon" data-reveal-id="${v.id}" type="button" title="${escapeHtml(t("revealInFolder"))}">${ICONS.folder}</button>`
+      : "";
+
+    if (v.hidden) {
+      return `${revealBtn}<button class="btn btn-secondary btn-xs" data-unhide-id="${v.id}" type="button">${escapeHtml(t("unhideBtn"))}</button>`;
+    }
+    if (v.is_recording) {
+      return `<span class="deleted-tag">${escapeHtml(t("fileRecording"))}</span>`;
+    }
+
+    const mergeBtn =
+      state.mergeDrawerOpen && v.exists_on_disk
+        ? `<button class="btn ${inMerge ? "btn-amber" : "btn-secondary"} btn-xs" data-toggle-merge-vid="${v.id}" type="button">${escapeHtml(
+            inMerge ? t("inMergeShort") : t("addToMergeShort")
+          )}</button>`
+        : "";
+    const hideBtn = `<button class="btn btn-ghost btn-xs" data-hide-id="${v.id}" type="button">${escapeHtml(t("hideBtn"))}</button>`;
+
+    if (v.status === "uploaded" && v.youtube_id) {
+      const watchUrl = `https://youtu.be/${encodeURIComponent(v.youtube_id)}`;
+      const deletePart =
+        v.exists_on_disk && !v.local_deleted
+          ? `<button class="btn btn-danger btn-xs" data-delete-id="${v.id}" type="button">${escapeHtml(t("deleteFromPc"))}</button>`
+          : `<span class="deleted-tag">${escapeHtml(t("deletedFromPc"))}</span>`;
+      return `
+        ${revealBtn}
+        ${mergeBtn}
         <a class="btn btn-secondary btn-xs" data-external-link href="${watchUrl}" target="_blank" rel="noopener">${escapeHtml(t("preview"))}</a>
-        <a class="btn btn-ghost btn-xs" data-external-link href="${studioUrl}" target="_blank" rel="noopener">${escapeHtml(t("studio"))}</a>
         ${deletePart}
         ${hideBtn}
       `;
     }
     if (v.status === "uploading" || v.status === "queued") {
-      return `<button class="btn btn-secondary btn-xs" data-pause-id="${v.id}" type="button">${escapeHtml(t("pause"))}</button>`;
+      return `${revealBtn}<button class="btn btn-secondary btn-xs" data-pause-id="${v.id}" type="button">${escapeHtml(t("pause"))}</button>`;
     }
     if (!v.exists_on_disk) {
       return `<span class="deleted-tag">${escapeHtml(t("fileMissing"))}</span>${hideBtn}`;
     }
     const label = v.bytes_uploaded > 0 ? t("resume") : t("addToQueue");
     return `
-      <button class="btn btn-ghost btn-xs" data-edit-id="${v.id}" type="button">${escapeHtml(t("editMeta"))}</button>
+      ${revealBtn}
+      <button class="btn btn-ghost btn-icon" data-edit-id="${v.id}" type="button" title="${escapeHtml(t("editMeta"))}">${ICONS.edit}</button>
+      ${mergeBtn}
       <button class="btn btn-secondary btn-xs" data-queue-id="${v.id}" type="button">${escapeHtml(label)}</button>
       ${hideBtn}
     `;
   }
 
-  function renderPartsDrawerHtml(v) {
-    const info = v.merge_info;
-    if (!info || !Array.isArray(info.parts) || !info.parts.length) return "";
+  function renderGridCardHtml(v, mergeKeys) {
+    const selectable = isSelectable(v);
+    const checked = state.selected.has(v.id);
+    const inMerge = mergeKeys.has(v.path);
+    const canOpen = Boolean(v.exists_on_disk && !v.local_deleted);
+    const hasMergeParts = Boolean(v.merge_info?.parts?.length);
+    const durBadge = formatDurationBadge(v.duration_sec || v.merge_info?.total_duration_sec);
+    const resBadge =
+      v.media_info?.width && v.media_info?.height ? `${v.media_info.height}p` : "";
 
-    const parts = info.parts;
-    const totalDur = Math.max(
-      1,
-      Number(info.total_duration_sec || v.duration_sec || 0) ||
-        parts.reduce((acc, p) => acc + Number(p.duration_sec || 0), 0)
-    );
-    const forceHours = totalDur >= 3600;
-    const modeLabel = String(info.effective_mode || info.mode || "copy").toUpperCase();
-
-    const segs = parts
-      .map((p, idx) => {
-        const pct = Math.max(2, (Number(p.duration_sec || 0) / totalDur) * 100);
-        const tip = `#${idx + 1} ${p.source_filename} (${formatDuration(p.duration_sec)})`;
-        return `<div class="parts-timeline-seg" style="width:${pct.toFixed(2)}%" title="${escapeHtml(tip)}"></div>`;
-      })
-      .join("");
-
-    const rows = parts
-      .map((p, idx) => {
-        const ts = formatTimestamp(idx === 0 ? 0 : p.start_offset_sec, forceHours);
-        const stateLabel = !p.exists_on_disk
-          ? t("partDeleted")
-          : p.source_hidden
-            ? t("partHidden")
-            : t("partOnDisk");
-        return `
-          <div class="part-row">
-            <span class="part-idx tabular">#${idx + 1}</span>
-            <span class="part-ts tabular">${escapeHtml(ts)}</span>
-            <span class="part-name" title="${escapeHtml(p.source_path)}">${escapeHtml(p.source_filename)}</span>
-            <span class="part-meta tabular">${escapeHtml(formatDuration(p.duration_sec))}</span>
-            <span class="part-meta tabular">${escapeHtml(formatBytes(p.source_size))}</span>
-            <span class="part-state">${escapeHtml(stateLabel)}</span>
-          </div>
-        `;
-      })
-      .join("");
-
-    const remainingSources = parts.filter((p) => p.exists_on_disk);
-    let sourceCleanupHtml = "";
-    if (remainingSources.length === 0) {
-      sourceCleanupHtml = `<span class="part-state">${escapeHtml(t("allSourcesDeleted"))}</span>`;
-    } else if (v.status === "uploaded") {
-      sourceCleanupHtml = `<button class="btn btn-danger btn-xs" data-delete-sources-id="${v.id}" type="button">${escapeHtml(t("deleteSourcesBtn", remainingSources.length))}</button>`;
-    } else {
-      sourceCleanupHtml = `<span class="part-state">${escapeHtml(t("deleteSourcesLockedHint"))}</span>`;
+    const metaBits = [formatDate(v.mtime)];
+    if (v.rel_path && v.rel_path !== v.filename) {
+      const folderPart = v.rel_path.replace(/[/\\][^/\\]+$/, "");
+      if (folderPart && folderPart !== v.rel_path) metaBits.push(folderPart);
     }
 
+    const canEdit = canOpen && !v.hidden && v.status !== "uploaded" && v.status !== "uploading" && v.status !== "queued";
+
     return `
-      <div class="parts-drawer">
-        <div class="parts-drawer-head">
-          <strong>${escapeHtml(t("partsComposition", modeLabel))}</strong>
-          <span class="tabular">${parts.length} · ${escapeHtml(formatDuration(totalDur))}</span>
+      <article class="video-card${checked ? " is-selected" : ""}${inMerge ? " in-merge" : ""}">
+        <div class="video-thumb-wrap">
+          <button
+            class="video-thumb-btn"
+            type="button"
+            data-open-id="${v.id}"
+            title="${escapeHtml(canOpen ? t("openInPlayer") : t("fileMissing"))}"
+            ${canOpen ? "" : "disabled"}
+          >
+            <div class="video-thumb-fallback">
+              ${ICONS.film}
+              <span>${escapeHtml(canOpen ? (resBadge || "VIDEO") : t("fileMissing"))}</span>
+            </div>
+            ${
+              canOpen
+                ? `<img class="video-thumb-img" style="position:relative;z-index:1" loading="lazy" alt="" src="${thumbUrlFor(v)}" onerror="this.classList.add('is-broken')" />`
+                : ""
+            }
+            <div class="video-thumb-play" style="z-index:2">
+              <span class="video-thumb-play-circle">${ICONS.play}</span>
+            </div>
+          </button>
+
+          <div class="thumb-overlay-tl">
+            ${
+              !v.hidden
+                ? `<label class="thumb-check-hit">
+                    <input
+                      class="card-checkbox"
+                      type="checkbox"
+                      data-select-id="${v.id}"
+                      ${checked ? "checked" : ""}
+                      ${selectable ? "" : "disabled"}
+                    />
+                  </label>`
+                : ""
+            }
+            ${statusBadgeHtml(v)}
+          </div>
+
+          <div class="thumb-overlay-tr">
+            ${
+              canOpen
+                ? `<button class="thumb-icon-btn" data-reveal-id="${v.id}" type="button" title="${escapeHtml(t("revealInFolder"))}">${ICONS.folder}</button>`
+                : ""
+            }
+            ${
+              canEdit
+                ? `<button class="thumb-icon-btn" data-edit-id="${v.id}" type="button" title="${escapeHtml(t("editMeta"))}">${ICONS.edit}</button>`
+                : ""
+            }
+          </div>
+
+          ${
+            hasMergeParts
+              ? `<div class="thumb-overlay-bl">
+                  <button class="merge-pill-btn tabular" data-open-parts="${v.id}" type="button">${escapeHtml(
+                    t("mergedBadgeShort", v.merge_info.parts.length)
+                  )}</button>
+                </div>`
+              : ""
+          }
+
+          ${
+            durBadge || resBadge
+              ? `<div class="thumb-overlay-br tabular">
+                  ${resBadge ? `<span class="thumb-pill">${escapeHtml(resBadge)}</span>` : ""}
+                  ${durBadge ? `<span class="thumb-pill">${escapeHtml(durBadge)}</span>` : ""}
+                </div>`
+              : ""
+          }
         </div>
-        <div class="parts-timeline-bar">${segs}</div>
-        <div class="parts-list">${rows}</div>
-        <div class="parts-drawer-foot">
-          <button class="btn btn-ghost btn-xs" data-copy-chapters-id="${v.id}" type="button">${escapeHtml(t("copyTimestamps"))}</button>
-          ${sourceCleanupHtml}
+
+        <div class="video-card-body">
+          <div class="video-card-title" title="${escapeHtml(v.path)}">${escapeHtml(v.filename)}</div>
+          <div class="video-card-meta tabular">
+            <span class="video-card-size">${escapeHtml(formatBytes(v.size))}</span>
+            <span>${escapeHtml(metaBits.filter(Boolean).join(" · "))}</span>
+          </div>
+          ${v.error ? `<div class="video-error">${escapeHtml(v.error)}</div>` : ""}
         </div>
+
+        <div class="video-card-foot">
+          <div class="video-card-actions">${cardActionsHtml(v, inMerge)}</div>
+        </div>
+      </article>
+    `;
+  }
+
+  function renderTableRowHtml(v, mergeKeys) {
+    const selectable = isSelectable(v);
+    const checked = state.selected.has(v.id);
+    const inMerge = mergeKeys.has(v.path);
+    const canOpen = Boolean(v.exists_on_disk && !v.local_deleted);
+    const hasMergeParts = Boolean(v.merge_info?.parts?.length);
+    const durBadge = formatDurationBadge(v.duration_sec || v.merge_info?.total_duration_sec);
+
+    const subParts = [formatDate(v.mtime)];
+    if (v.duration_sec) subParts.push(formatDuration(v.duration_sec));
+    if (v.rel_path && v.rel_path !== v.filename) subParts.push(v.rel_path);
+    if (v.tags) {
+      subParts.push(`#${v.tags.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 3).join(" #")}`);
+    }
+
+    const mergeBadge = hasMergeParts
+      ? `<button class="merge-pill-btn tabular" data-open-parts="${v.id}" type="button">${escapeHtml(
+          t("mergedBadgeShort", v.merge_info.parts.length)
+        )}</button>`
+      : "";
+
+    return `
+      <div class="video-row${checked ? " is-selected" : ""}">
+        <div>
+          <input
+            class="row-checkbox"
+            type="checkbox"
+            data-select-id="${v.id}"
+            ${checked ? "checked" : ""}
+            ${selectable ? "" : "disabled"}
+          />
+        </div>
+        <div class="row-thumb-box">
+          <button
+            class="video-thumb-btn"
+            type="button"
+            data-open-id="${v.id}"
+            title="${escapeHtml(canOpen ? t("openInPlayer") : t("fileMissing"))}"
+            ${canOpen ? "" : "disabled"}
+          >
+            <div class="video-thumb-fallback" style="font-size:10px">${ICONS.play}</div>
+            ${
+              canOpen
+                ? `<img class="video-thumb-img" style="position:relative;z-index:1" loading="lazy" alt="" src="${thumbUrlFor(v)}" onerror="this.classList.add('is-broken')" />`
+                : ""
+            }
+          </button>
+          ${durBadge ? `<span class="row-thumb-dur tabular">${escapeHtml(durBadge)}</span>` : ""}
+        </div>
+        <div class="video-main">
+          <div class="video-title-line">
+            <div class="video-title" title="${escapeHtml(v.path)}">${escapeHtml(v.filename)}</div>
+            ${mergeBadge}
+          </div>
+          <div class="video-sub">${escapeHtml(subParts.filter(Boolean).join(" · "))}</div>
+          ${v.error ? `<div class="video-error">${escapeHtml(v.error)}</div>` : ""}
+        </div>
+        <div class="video-size tabular">${formatBytes(v.size)}</div>
+        <div class="video-status-cell">${statusBadgeHtml(v)}</div>
+        <div class="video-actions">${rowActionsHtml(v, inMerge)}</div>
       </div>
     `;
   }
@@ -1241,7 +1644,9 @@
     updateCounts();
     updateSelectionBar();
 
-    const list = filteredVideos();
+    els.videoList.className = state.layout === "table" ? "video-table" : "video-grid";
+
+    const list = sortedFilteredVideos();
     if (!list.length) {
       els.videoList.innerHTML = `
         <div class="empty-state">
@@ -1252,56 +1657,11 @@
       return;
     }
 
-    els.videoList.innerHTML = list
-      .map((v) => {
-        const selectable = !v.hidden && isSelectable(v);
-        const checked = state.selected.has(v.id);
-        const subParts = [formatDate(v.mtime)];
-        if (v.duration_sec) subParts.push(formatDuration(v.duration_sec));
-        if (v.rel_path && v.rel_path !== v.filename) {
-          subParts.push(v.rel_path);
-        }
-        if (v.tags) {
-          subParts.push(`#${v.tags.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 4).join(" #")}`);
-        }
-
-        const hasMergeParts = Boolean(v.merge_info?.parts?.length);
-        const expanded = hasMergeParts && state.expandedParts.has(v.id);
-        const mergeBadge = hasMergeParts
-          ? `<button class="merge-pill-btn tabular" data-toggle-parts="${v.id}" type="button">${escapeHtml(
-              t("mergedBadge", v.merge_info.parts.length, formatDuration(v.merge_info.total_duration_sec || v.duration_sec))
-            )} ${expanded ? "▴" : "▾"}</button>`
-          : "";
-
-        return `
-          <div class="video-row-wrap">
-            <div class="video-row${checked ? " is-selected" : ""}">
-              <div>
-                <input
-                  class="row-checkbox"
-                  type="checkbox"
-                  data-select-id="${v.id}"
-                  ${checked ? "checked" : ""}
-                  ${selectable ? "" : "disabled"}
-                />
-              </div>
-              <div class="video-main">
-                <div class="video-title-line">
-                  <div class="video-title" title="${escapeHtml(v.path)}">${escapeHtml(v.filename)}</div>
-                  ${mergeBadge}
-                </div>
-                <div class="video-sub">${escapeHtml(subParts.filter(Boolean).join(" · "))}</div>
-                ${v.error ? `<div class="video-error">${escapeHtml(v.error)}</div>` : ""}
-              </div>
-              <div class="video-size tabular">${formatBytes(v.size)}</div>
-              <div>${statusBadgeHtml(v)}</div>
-              <div class="video-actions">${rowActionsHtml(v)}</div>
-            </div>
-            ${expanded ? renderPartsDrawerHtml(v) : ""}
-          </div>
-        `;
-      })
-      .join("");
+    const mergeKeys = new Set(state.mergeTimeline.map((x) => x.key));
+    els.videoList.innerHTML =
+      state.layout === "table"
+        ? list.map((v) => renderTableRowHtml(v, mergeKeys)).join("")
+        : list.map((v) => renderGridCardHtml(v, mergeKeys)).join("");
   }
 
   async function refreshVideos() {
@@ -1309,8 +1669,8 @@
       const data = await api("/api/videos");
       state.videos = data.videos || [];
       renderVideoList();
-      if (state.view === "merge") {
-        renderMergeSourceList();
+      if (state.activePartsVideoId) {
+        renderPartsModal(state.activePartsVideoId);
       }
       bridgeListeners.videos.forEach((fn) => {
         try { fn(state.videos); } catch (_) {}
@@ -1343,8 +1703,8 @@
       }
       state.videos = data.videos || [];
       state.selected.clear();
+      state.lastSelectedId = null;
       renderVideoList();
-      renderMergeSourceList();
       const newCount = state.videos.filter((v) => !v.hidden && v.status === "new" && v.exists_on_disk).length;
       toast(t("toastScanned", state.videos.length, newCount));
     } catch (err) {
@@ -1370,7 +1730,7 @@
     }
   }
 
-  // --- MERGE WORKSPACE ---
+  // --- EMBEDDED MERGE DRAWER ---
 
   function setMergeContainerUI(container, reprobe = true) {
     state.mergeContainer = container === "mp4" ? "mp4" : "mkv";
@@ -1385,6 +1745,12 @@
   function updateQualityFieldVisibility() {
     const mode = els.mergeModeSelect.value;
     els.mergeQualityField.classList.toggle("hidden", mode === "copy");
+  }
+
+  function updateMergeToggleBadge() {
+    const n = state.mergeTimeline.length;
+    els.mergeToggleCount.textContent = String(n);
+    els.mergeToggleCount.classList.toggle("hidden", n === 0);
   }
 
   function updateMergeButtonState() {
@@ -1418,8 +1784,18 @@
       probed: video.media_info || null,
     });
     suggestOutputFilename();
-    renderMergeWorkspace();
+    renderMergeDrawer();
+    renderVideoList();
     scheduleMergeProbe();
+  }
+
+  function toggleVideoInMergeTimeline(video) {
+    const idx = state.mergeTimeline.findIndex((it) => it.key === video.path);
+    if (idx !== -1) {
+      removeFromMergeTimeline(idx);
+    } else {
+      addVideoToMergeTimeline(video);
+    }
   }
 
   function removeFromMergeTimeline(index) {
@@ -1427,7 +1803,8 @@
     if (!state.mergeTimeline.length) {
       state.mergeProbeResult = null;
     }
-    renderMergeWorkspace();
+    renderMergeDrawer();
+    renderVideoList();
     if (state.mergeTimeline.length) {
       scheduleMergeProbe();
     }
@@ -1499,57 +1876,15 @@
     }
   }
 
-  function renderMergeSourceList() {
-    const q = state.mergeSearch.trim().toLowerCase();
-    const candidates = state.videos.filter((v) => {
-      if (!v.exists_on_disk || v.is_recording) return false;
-      if (q && !v.filename.toLowerCase().includes(q) && !v.title.toLowerCase().includes(q)) {
-        return false;
-      }
-      return true;
-    });
-
-    els.mergeLibraryCount.textContent = String(candidates.length);
-    if (!candidates.length) {
-      els.mergeSourceList.innerHTML = `
-        <div class="empty-state compact-empty">
-          <p class="empty-sub">${escapeHtml(t("mergeNoLibrary"))}</p>
-        </div>
-      `;
-      return;
-    }
-
-    const inKeys = new Set(state.mergeTimeline.map((x) => x.key));
-    els.mergeSourceList.innerHTML = candidates
-      .map((v) => {
-        const added = inKeys.has(v.path);
-        const metaParts = [formatBytes(v.size), formatDate(v.mtime)];
-        if (v.duration_sec) metaParts.push(formatDuration(v.duration_sec));
-        if (v.media_info?.width && v.media_info?.height) {
-          metaParts.push(`${v.media_info.width}×${v.media_info.height}`);
-        }
-        return `
-          <div class="merge-source-item${added ? " in-timeline" : ""}" data-merge-add-vid="${v.id}">
-            <div class="merge-source-main">
-              <div class="merge-source-name" title="${escapeHtml(v.path)}">${escapeHtml(v.filename)}</div>
-              <div class="merge-source-sub tabular">${escapeHtml(metaParts.filter(Boolean).join(" · "))}</div>
-            </div>
-            <button class="btn ${added ? "btn-ghost" : "btn-secondary"} btn-xs" type="button" ${added ? "disabled" : ""}>
-              ${escapeHtml(added ? t("addedClipBtn") : t("addClipBtn"))}
-            </button>
-          </div>
-        `;
-      })
-      .join("");
-  }
-
   function renderMergeTimeline() {
     els.mergeTimelineCount.textContent = String(state.mergeTimeline.length);
+    updateMergeToggleBadge();
+
     if (!state.mergeTimeline.length) {
       els.mergeTimelineList.innerHTML = `
         <div class="empty-state compact-empty">
-          <p class="empty-title">${escapeHtml(t("mergeEmptyTitle"))}</p>
-          <p class="empty-sub">${escapeHtml(t("mergeEmptySub"))}</p>
+          <p class="empty-title">${escapeHtml(t("mergeDrawerEmptyTitle"))}</p>
+          <p class="empty-sub">${escapeHtml(t("mergeDrawerEmptySub"))}</p>
         </div>
       `;
       return;
@@ -1566,7 +1901,7 @@
         const dur = p?.duration_sec || 0;
         runningOffset += dur;
         const ts = formatTimestamp(idx === 0 ? 0 : offset, forceHours);
-        const meta = [item.filename, formatBytes(item.size)];
+        const meta = [formatBytes(item.size)];
         if (dur) meta.push(formatDuration(dur));
         if (p?.width && p?.height) meta.push(`${p.width}×${p.height}`);
         if (p?.fps) meta.push(`${Math.round(p.fps)}fps`);
@@ -1649,15 +1984,159 @@
     );
   }
 
-  function renderMergeWorkspace() {
-    renderMergeSourceList();
+  function renderMergeDrawer() {
     renderMergeTimeline();
     renderMergeAnalysis();
     updateQualityFieldVisibility();
     updateMergeButtonState();
   }
 
-  // --- MODALS ---
+  // --- MERGE PARTS INSPECTOR MODAL ---
+
+  function renderPartsModal(videoId) {
+    const v = state.videos.find((item) => item.id === videoId);
+    if (!v || !v.merge_info?.parts?.length) {
+      closeModal("partsModal");
+      return;
+    }
+
+    const info = v.merge_info;
+    const parts = info.parts;
+    const totalDur = Math.max(
+      1,
+      Number(info.total_duration_sec || v.duration_sec || 0) ||
+        parts.reduce((acc, p) => acc + Number(p.duration_sec || 0), 0)
+    );
+    const forceHours = totalDur >= 3600;
+    const modeLabel = String(info.effective_mode || info.mode || "copy").toUpperCase();
+    const canDeleteSources = v.status === "uploaded" || Boolean(v.exists_on_disk);
+
+    els.partsModalTitle.textContent = v.filename;
+    els.partsModalModeBadge.textContent = `${modeLabel} · ${parts.length} · ${formatDuration(totalDur)}`;
+
+    const segs = parts
+      .map((p, idx) => {
+        const pct = Math.max(2, (Number(p.duration_sec || 0) / totalDur) * 100);
+        const tip = `#${idx + 1} ${p.source_filename} (${formatDuration(p.duration_sec)})`;
+        return `<div class="parts-timeline-seg" style="width:${pct.toFixed(2)}%" title="${escapeHtml(tip)}"></div>`;
+      })
+      .join("");
+
+    const rows = parts
+      .map((p, idx) => {
+        const ts = formatTimestamp(idx === 0 ? 0 : p.start_offset_sec, forceHours);
+        const stateLabel = !p.exists_on_disk
+          ? t("partDeleted")
+          : p.source_hidden
+            ? t("partHidden")
+            : t("partOnDisk");
+        const trashBtn =
+          p.exists_on_disk && canDeleteSources
+            ? `<button class="btn btn-ghost btn-icon" data-delete-single-part="${v.id}:${p.id}" type="button" title="${escapeHtml(t("deletePartTooltip"))}">${ICONS.trash}</button>`
+            : "";
+
+        return `
+          <div class="part-row">
+            <span class="part-idx tabular">#${idx + 1}</span>
+            <span class="part-ts tabular">${escapeHtml(ts)}</span>
+            <span class="part-name" title="${escapeHtml(p.source_path)}">${escapeHtml(p.source_filename)}</span>
+            <span class="part-meta tabular">${escapeHtml(formatDuration(p.duration_sec))}</span>
+            <span class="part-meta tabular">${escapeHtml(formatBytes(p.source_size))}</span>
+            <div class="part-row-right">
+              <span class="part-state">${escapeHtml(stateLabel)}</span>
+              ${trashBtn}
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    els.partsModalBody.innerHTML = `
+      <div class="parts-timeline-bar">${segs}</div>
+      <div class="parts-list">${rows}</div>
+    `;
+
+    const remainingSources = parts.filter((p) => p.exists_on_disk);
+    const totalRemainingBytes = remainingSources.reduce((acc, p) => acc + (p.source_size || 0), 0);
+
+    let rightHtml = "";
+    if (remainingSources.length === 0) {
+      rightHtml = `<span class="part-state">${escapeHtml(t("allSourcesDeleted"))}</span>`;
+    } else if (canDeleteSources) {
+      rightHtml = `<button class="btn btn-danger btn-sm" data-delete-sources-id="${v.id}" type="button">${escapeHtml(
+        t("deleteSourcesBtn", remainingSources.length, formatBytes(totalRemainingBytes))
+      )}</button>`;
+    } else {
+      rightHtml = `<span class="part-state">${escapeHtml(t("deleteSourcesUnavailableHint"))}</span>`;
+    }
+
+    const openMergedBtn = v.exists_on_disk
+      ? `<button class="btn btn-secondary btn-sm" data-open-id="${v.id}" type="button">${escapeHtml(t("openMergedVideo"))}</button>`
+      : "";
+
+    els.partsModalFoot.innerHTML = `
+      <div class="modal-foot-right">
+        ${openMergedBtn}
+        <button class="btn btn-ghost btn-sm" data-copy-chapters-id="${v.id}" type="button">${escapeHtml(t("copyTimestamps"))}</button>
+      </div>
+      <div class="modal-foot-right">
+        ${rightHtml}
+      </div>
+    `;
+  }
+
+  function openPartsModal(videoId) {
+    state.activePartsVideoId = videoId;
+    renderPartsModal(videoId);
+    els.partsModal.classList.remove("hidden");
+  }
+
+  // --- MODALS & DRAWERS ---
+
+  function setSettingsTab(tab) {
+    const allowed = ["youtube", "merge", "covers", "catalog"];
+    state.activeSettingsTab = allowed.includes(tab) ? tab : "youtube";
+    document.querySelectorAll("[data-settings-tab]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.settingsTab === state.activeSettingsTab);
+    });
+    document.querySelectorAll("[data-settings-pane]").forEach((pane) => {
+      pane.classList.toggle("hidden", pane.dataset.settingsPane !== state.activeSettingsTab);
+    });
+  }
+
+  function openSettingsModal(initialTab = "youtube") {
+    const cfg = state.snapshot?.config || {};
+    els.privacySelect.value = cfg.privacy_status || "private";
+    els.chunkSelect.value = String(cfg.chunk_size_mb || 32);
+    els.defaultDescInput.value = cfg.default_description || "";
+    els.defaultTagsInput.value = cfg.default_tags || "";
+
+    els.ffmpegPathInput.value = cfg.ffmpeg_path || "";
+    els.settingsMergeDirInput.value = cfg.merge_output_dir || "";
+    els.settingsMergeContainerSelect.value = cfg.merge_container || "mkv";
+    els.settingsMergeQualitySelect.value = cfg.merge_quality || "balanced";
+    els.settingsMergeModeSelect.value = cfg.merge_mode || "auto";
+    els.settingsMergeChaptersCheck.checked = cfg.merge_chapters !== false;
+    els.settingsMergeAutoHideCheck.checked = cfg.merge_auto_hide_sources !== false;
+
+    if (els.kinopoiskKeyInput) els.kinopoiskKeyInput.value = cfg.kinopoisk_api_key || "";
+    if (els.coversDirInput) els.coversDirInput.value = cfg.covers_output_dir || "";
+
+    els.settingsRecursiveCheck.checked = cfg.recursive_scan !== false;
+    els.settingsHideCompletedCheck.checked = cfg.hide_completed !== false;
+
+    renderFfmpegStatus(state.snapshot?.merge?.ffmpeg || {});
+    setSettingsTab(typeof initialTab === "string" ? initialTab : "youtube");
+    els.settingsModal.classList.remove("hidden");
+  }
+
+  function openLogDrawer() {
+    state.logDrawerOpen = true;
+    const latestErr = (state.snapshot?.events || []).find((ev) => ev.level === "error");
+    if (latestErr) state.lastSeenErrorTs = latestErr.ts;
+    els.logErrorDot.classList.add("hidden");
+    els.logDrawer.classList.remove("hidden");
+  }
 
   function openDeleteModal(videoId) {
     const v = state.videos.find((item) => item.id === videoId);
@@ -1671,18 +2150,32 @@
     els.deleteModal.classList.remove("hidden");
   }
 
-  function openDeleteSourcesModal(videoId) {
+  function openDeleteSourcesModal(videoId, partIds = null) {
     const v = state.videos.find((item) => item.id === videoId);
     if (!v || !v.merge_info?.parts) return;
-    const remaining = v.merge_info.parts.filter((p) => p.exists_on_disk);
+    const allowedSet = Array.isArray(partIds) && partIds.length ? new Set(partIds) : null;
+    const remaining = v.merge_info.parts.filter(
+      (p) => p.exists_on_disk && (!allowedSet || allowedSet.has(p.id))
+    );
     if (!remaining.length) return;
+
     state.pendingDeleteSourcesId = videoId;
+    state.pendingDeleteSourcesPartIds = allowedSet ? [...allowedSet] : null;
+
     const totalFree = remaining.reduce((acc, p) => acc + (p.source_size || 0), 0);
+    if (v.status !== "uploaded") {
+      els.deleteSourcesWarn.textContent = t("deleteSourcesNotUploadedWarn");
+      els.deleteSourcesWarn.classList.remove("hidden");
+    } else {
+      els.deleteSourcesWarn.classList.add("hidden");
+    }
+
     els.deleteSourcesList.innerHTML = `
       <div class="delete-filename">${escapeHtml(v.filename)}</div>
       <div class="delete-path">${remaining.map((p) => escapeHtml(p.source_filename)).join("<br/>")}</div>
       <div class="delete-size tabular">${escapeHtml(t("deleteFreeSize", formatBytes(totalFree)))}</div>
     `;
+    els.deleteSourcesOpenMergedBtn.classList.toggle("hidden", !v.exists_on_disk);
     els.deleteSourcesModal.classList.remove("hidden");
   }
 
@@ -1699,8 +2192,29 @@
   function closeModal(id) {
     document.getElementById(id)?.classList.add("hidden");
     if (id === "deleteModal") state.pendingDeleteId = null;
-    if (id === "deleteSourcesModal") state.pendingDeleteSourcesId = null;
+    if (id === "deleteSourcesModal") {
+      state.pendingDeleteSourcesId = null;
+      state.pendingDeleteSourcesPartIds = null;
+    }
+    if (id === "partsModal") state.activePartsVideoId = null;
     if (id === "metaModal") state.editingMetaId = null;
+    if (id === "logDrawer") state.logDrawerOpen = false;
+  }
+
+  async function openVideoInPlayer(videoId) {
+    try {
+      await api(`/api/videos/${videoId}/open`, { method: "POST" });
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+
+  async function revealVideoInFolder(videoId) {
+    try {
+      await api(`/api/videos/${videoId}/reveal`, { method: "POST" });
+    } catch (err) {
+      toast(err.message, true);
+    }
   }
 
   // --- EVENT BINDINGS ---
@@ -1709,12 +2223,37 @@
     btn.addEventListener("click", () => setView(btn.dataset.view));
   });
 
+  document.querySelectorAll("[data-layout]").forEach((btn) => {
+    btn.addEventListener("click", () => setLayout(btn.dataset.layout));
+  });
+
+  els.sortSelect.addEventListener("change", () => setSort(els.sortSelect.value));
+
+  els.toggleMergeDrawerBtn.addEventListener("click", () => {
+    setMergeDrawerOpen(!state.mergeDrawerOpen);
+  });
+
+  els.closeMergeDrawerBtn.addEventListener("click", () => {
+    setMergeDrawerOpen(false);
+  });
+
+  els.headerMergePill.addEventListener("click", () => {
+    setView("catalog");
+    els.activeMergeSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+
+  els.logDrawerBtn.addEventListener("click", openLogDrawer);
+
   document.querySelectorAll("[data-pick-lang]").forEach((btn) => {
     btn.addEventListener("click", () => setLanguage(btn.dataset.pickLang, true));
   });
 
   document.querySelectorAll(".seg-lang").forEach((btn) => {
     btn.addEventListener("click", () => setLanguage(btn.dataset.lang, true));
+  });
+
+  document.querySelectorAll("[data-settings-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => setSettingsTab(btn.dataset.settingsTab));
   });
 
   els.scanBtn.addEventListener("click", runScan);
@@ -1799,38 +2338,117 @@
     }
   });
 
-  function openSettingsModal() {
-    const cfg = state.snapshot?.config || {};
-    els.privacySelect.value = cfg.privacy_status || "private";
-    els.chunkSelect.value = String(cfg.chunk_size_mb || 32);
-    els.defaultDescInput.value = cfg.default_description || "";
-    els.defaultTagsInput.value = cfg.default_tags || "";
-    els.ffmpegPathInput.value = cfg.ffmpeg_path || "";
-    if (els.kinopoiskKeyInput) els.kinopoiskKeyInput.value = cfg.kinopoisk_api_key || "";
-    if (els.coversDirInput) els.coversDirInput.value = cfg.covers_output_dir || "";
-    renderFfmpegStatus(state.snapshot?.merge?.ffmpeg || {});
-    els.settingsModal.classList.remove("hidden");
+  els.settingsBtn.addEventListener("click", () => openSettingsModal("youtube"));
+
+  els.settingsPickMergeDirBtn.addEventListener("click", async () => {
+    try {
+      const res = await api("/api/pick-folder", {
+        method: "POST",
+        body: JSON.stringify({ initial_dir: els.settingsMergeDirInput.value.trim() || null }),
+      });
+      if (res.folder) els.settingsMergeDirInput.value = res.folder;
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+
+  els.settingsPickCoversDirBtn.addEventListener("click", async () => {
+    try {
+      const res = await api("/api/pick-folder", {
+        method: "POST",
+        body: JSON.stringify({ initial_dir: els.coversDirInput.value.trim() || null }),
+      });
+      if (res.folder) els.coversDirInput.value = res.folder;
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+
+  async function recheckFfmpeg() {
+    try {
+      const res = await api("/api/merge/status?refresh=true");
+      renderFfmpegStatus(res.ffmpeg);
+      if (state.snapshot) state.snapshot.merge = res;
+      updateMergeButtonState();
+    } catch (err) {
+      toast(err.message, true);
+    }
   }
 
-  els.settingsBtn.addEventListener("click", openSettingsModal);
+  els.refreshFfmpegBtn.addEventListener("click", recheckFfmpeg);
+  els.settingsRefreshFfmpegBtn.addEventListener("click", recheckFfmpeg);
+
+  els.pruneMissingBtn.addEventListener("click", async () => {
+    els.pruneMissingBtn.disabled = true;
+    try {
+      const res = await api("/api/videos/prune-missing", { method: "POST" });
+      toast(t("toastPruned", res.pruned || 0));
+      await refreshVideos();
+    } catch (err) {
+      toast(err.message, true);
+    } finally {
+      els.pruneMissingBtn.disabled = false;
+    }
+  });
+
+  els.clearThumbsBtn.addEventListener("click", async () => {
+    els.clearThumbsBtn.disabled = true;
+    try {
+      const res = await api("/api/cache/clear-thumbs", { method: "POST" });
+      state.thumbNonce += 1;
+      toast(t("toastThumbsCleared", res.cleared || 0));
+      renderVideoList();
+    } catch (err) {
+      toast(err.message, true);
+    } finally {
+      els.clearThumbsBtn.disabled = false;
+    }
+  });
 
   els.saveSettingsBtn.addEventListener("click", async () => {
     try {
+      const payload = {
+        privacy_status: els.privacySelect.value,
+        chunk_size_mb: Number(els.chunkSelect.value),
+        default_description: els.defaultDescInput.value,
+        default_tags: els.defaultTagsInput.value,
+        ffmpeg_path: els.ffmpegPathInput.value.trim(),
+        merge_output_dir: els.settingsMergeDirInput.value.trim(),
+        merge_container: els.settingsMergeContainerSelect.value,
+        merge_quality: els.settingsMergeQualitySelect.value,
+        merge_mode: els.settingsMergeModeSelect.value,
+        merge_chapters: els.settingsMergeChaptersCheck.checked,
+        merge_auto_hide_sources: els.settingsMergeAutoHideCheck.checked,
+        kinopoisk_api_key: els.kinopoiskKeyInput ? els.kinopoiskKeyInput.value.trim() : undefined,
+        covers_output_dir: els.coversDirInput ? els.coversDirInput.value.trim() : undefined,
+        recursive_scan: els.settingsRecursiveCheck.checked,
+        hide_completed: els.settingsHideCompletedCheck.checked,
+      };
       await api("/api/config", {
         method: "POST",
-        body: JSON.stringify({
-          privacy_status: els.privacySelect.value,
-          chunk_size_mb: Number(els.chunkSelect.value),
-          default_description: els.defaultDescInput.value,
-          default_tags: els.defaultTagsInput.value,
-          ffmpeg_path: els.ffmpegPathInput.value.trim(),
-          kinopoisk_api_key: els.kinopoiskKeyInput ? els.kinopoiskKeyInput.value.trim() : undefined,
-          covers_output_dir: els.coversDirInput ? els.coversDirInput.value.trim() : undefined,
-        }),
+        body: JSON.stringify(payload),
       });
+
+      // Sync drawer & catalog quick controls with newly saved defaults
+      state.hideCompleted = payload.hide_completed;
+      els.hideCompletedCheckbox.checked = payload.hide_completed;
+      els.recursiveCheckbox.checked = payload.recursive_scan;
+      if (!state.mergeOutputDirTouched && payload.merge_output_dir) {
+        els.mergeOutputDirInput.value = payload.merge_output_dir;
+      }
+      if (!state.mergeTimeline.length) {
+        setMergeContainerUI(payload.merge_container, false);
+        els.mergeModeSelect.value = payload.merge_mode;
+        els.mergeQualitySelect.value = payload.merge_quality;
+        els.mergeChaptersCheckbox.checked = payload.merge_chapters;
+        els.mergeAutoHideCheckbox.checked = payload.merge_auto_hide_sources;
+        updateQualityFieldVisibility();
+      }
+
       closeModal("settingsModal");
       toast(t("toastSaved"));
       applySnapshot(await api("/api/state"));
+      renderVideoList();
     } catch (err) {
       toast(err.message, true);
     }
@@ -1863,6 +2481,18 @@
     el.addEventListener("click", () => closeModal(el.dataset.closeModal));
   });
 
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    const modals = ["deleteSourcesModal", "deleteModal", "metaModal", "partsModal", "settingsModal", "logDrawer"];
+    for (const id of modals) {
+      const node = document.getElementById(id);
+      if (node && !node.classList.contains("hidden")) {
+        closeModal(id);
+        return;
+      }
+    }
+  });
+
   els.pauseAllBtn.addEventListener("click", async () => {
     await api("/api/pause-all", { method: "POST" });
     toast(t("toastPausedAll"));
@@ -1892,6 +2522,7 @@
       document.querySelectorAll(".tab").forEach((item) => item.classList.remove("active"));
       tab.classList.add("active");
       state.filter = tab.dataset.filter;
+      state.lastSelectedId = null;
       renderVideoList();
     });
   });
@@ -1902,50 +2533,61 @@
   });
 
   els.selectNewBtn.addEventListener("click", () => {
-    for (const v of filteredVideos()) {
-      if (v.status === "new" && isSelectable(v)) {
+    for (const v of sortedFilteredVideos()) {
+      if (v.status === "new" && isUploadable(v)) {
         state.selected.add(v.id);
       }
     }
     renderVideoList();
   });
 
-  els.clearSelectionBtn.addEventListener("click", () => {
+  function clearSelection() {
     state.selected.clear();
+    state.lastSelectedId = null;
     renderVideoList();
-  });
+  }
+
+  els.clearSelectionBtn.addEventListener("click", clearSelection);
+  els.dockClearBtn.addEventListener("click", clearSelection);
 
   els.enqueueSelectedBtn.addEventListener("click", () => {
-    enqueueIds([...state.selected]);
+    const ids = state.videos
+      .filter((v) => state.selected.has(v.id) && isUploadable(v))
+      .map((v) => v.id);
+    enqueueIds(ids);
+  });
+
+  els.dockHideBtn.addEventListener("click", async () => {
+    const ids = [...state.selected];
+    if (!ids.length) return;
+    els.dockHideBtn.disabled = true;
+    try {
+      const res = await api("/api/videos/hide-batch", {
+        method: "POST",
+        body: JSON.stringify({ video_ids: ids, hidden: true }),
+      });
+      state.selected.clear();
+      state.lastSelectedId = null;
+      toast(t("toastHiddenBatch", res.updated || ids.length));
+      await refreshVideos();
+    } catch (err) {
+      toast(err.message, true);
+    } finally {
+      els.dockHideBtn.disabled = false;
+    }
   });
 
   els.sendToMergeBtn.addEventListener("click", () => {
     const picked = state.videos
-      .filter((v) => state.selected.has(v.id) && v.exists_on_disk)
+      .filter((v) => state.selected.has(v.id) && v.exists_on_disk && !v.is_recording)
       .sort((a, b) => (a.mtime || 0) - (b.mtime || 0));
     for (const v of picked) addVideoToMergeTimeline(v);
     state.selected.clear();
-    renderVideoList();
-    setView("merge");
+    state.lastSelectedId = null;
+    setMergeDrawerOpen(true);
   });
 
-  // Merge controls event bindings
-  els.refreshFfmpegBtn.addEventListener("click", async () => {
-    try {
-      const res = await api("/api/merge/status?refresh=true");
-      renderFfmpegStatus(res.ffmpeg);
-      if (state.snapshot) state.snapshot.merge = res;
-      updateMergeButtonState();
-    } catch (err) {
-      toast(err.message, true);
-    }
-  });
-
-  els.mergeSearchInput.addEventListener("input", () => {
-    state.mergeSearch = els.mergeSearchInput.value;
-    renderMergeSourceList();
-  });
-
+  // Merge Drawer controls
   els.mergeAddFilesBtn.addEventListener("click", async () => {
     try {
       const res = await api("/api/pick-files", {
@@ -1965,14 +2607,6 @@
     }
   });
 
-  els.mergeSourceList.addEventListener("click", (e) => {
-    const row = e.target.closest("[data-merge-add-vid]");
-    if (!row) return;
-    const vid = Number(row.dataset.mergeAddVid);
-    const v = state.videos.find((item) => item.id === vid);
-    if (v) addVideoToMergeTimeline(v);
-  });
-
   els.mergeSortDateBtn.addEventListener("click", () => {
     state.mergeTimeline.sort((a, b) => (a.mtime || 0) - (b.mtime || 0));
     renderMergeTimeline();
@@ -1980,7 +2614,7 @@
   });
 
   els.mergeSortNameBtn.addEventListener("click", () => {
-    state.mergeTimeline.sort((a, b) => a.filename.localeCompare(b.filename));
+    state.mergeTimeline.sort((a, b) => a.filename.localeCompare(b.filename, undefined, { numeric: true }));
     renderMergeTimeline();
     scheduleMergeProbe();
   });
@@ -1989,7 +2623,8 @@
     state.mergeTimeline = [];
     state.mergeProbeResult = null;
     els.mergeFilenameInput.value = "";
-    renderMergeWorkspace();
+    renderMergeDrawer();
+    renderVideoList();
   });
 
   els.mergeTimelineList.addEventListener("input", (e) => {
@@ -2110,23 +2745,45 @@
       state.mergeTimeline = [];
       state.mergeProbeResult = null;
       els.mergeFilenameInput.value = "";
-      renderMergeWorkspace();
+      renderMergeDrawer();
+      renderVideoList();
     } catch (err) {
       toast(err.message, true);
       updateMergeButtonState();
     }
   });
 
-  // Catalog delegated events
-  els.videoList.addEventListener("change", (e) => {
+  // Shift+click range selection & checkbox toggle in catalog
+  els.videoList.addEventListener("click", (e) => {
     const cb = e.target.closest("[data-select-id]");
-    if (!cb) return;
+    if (!cb || cb.disabled) return;
     const id = Number(cb.dataset.selectId);
-    if (cb.checked) state.selected.add(id);
-    else state.selected.delete(id);
+    const checked = cb.checked;
+    const visibleList = sortedFilteredVideos();
+
+    if (e.shiftKey && state.lastSelectedId !== null && state.lastSelectedId !== id) {
+      const a = visibleList.findIndex((v) => v.id === state.lastSelectedId);
+      const b = visibleList.findIndex((v) => v.id === id);
+      if (a !== -1 && b !== -1) {
+        const [start, end] = a < b ? [a, b] : [b, a];
+        for (let i = start; i <= end; i++) {
+          const item = visibleList[i];
+          if (isSelectable(item)) {
+            if (checked) state.selected.add(item.id);
+            else state.selected.delete(item.id);
+          }
+        }
+      }
+    } else {
+      if (checked) state.selected.add(id);
+      else state.selected.delete(id);
+    }
+
+    state.lastSelectedId = id;
     renderVideoList();
   });
 
+  // Global delegated click actions
   document.addEventListener("click", async (e) => {
     // External links open in system browser when running in pywebview desktop window
     const extLink = e.target.closest("a[data-external-link]");
@@ -2143,12 +2800,29 @@
       return;
     }
 
-    const toggleParts = e.target.closest("[data-toggle-parts]");
-    if (toggleParts) {
-      const id = Number(toggleParts.dataset.toggleParts);
-      if (state.expandedParts.has(id)) state.expandedParts.delete(id);
-      else state.expandedParts.add(id);
-      renderVideoList();
+    const openBtn = e.target.closest("[data-open-id]");
+    if (openBtn && !openBtn.disabled) {
+      await openVideoInPlayer(Number(openBtn.dataset.openId));
+      return;
+    }
+
+    const revealBtn = e.target.closest("[data-reveal-id]");
+    if (revealBtn) {
+      await revealVideoInFolder(Number(revealBtn.dataset.revealId));
+      return;
+    }
+
+    const toggleMergeVid = e.target.closest("[data-toggle-merge-vid]");
+    if (toggleMergeVid) {
+      const vid = Number(toggleMergeVid.dataset.toggleMergeVid);
+      const v = state.videos.find((x) => x.id === vid);
+      if (v) toggleVideoInMergeTimeline(v);
+      return;
+    }
+
+    const openPartsBtn = e.target.closest("[data-open-parts]");
+    if (openPartsBtn) {
+      openPartsModal(Number(openPartsBtn.dataset.openParts));
       return;
     }
 
@@ -2176,9 +2850,16 @@
       return;
     }
 
+    const delSinglePart = e.target.closest("[data-delete-single-part]");
+    if (delSinglePart) {
+      const [vidStr, pidStr] = String(delSinglePart.dataset.deleteSinglePart).split(":");
+      openDeleteSourcesModal(Number(vidStr), [Number(pidStr)]);
+      return;
+    }
+
     const delSourcesBtn = e.target.closest("[data-delete-sources-id]");
     if (delSourcesBtn) {
-      openDeleteSourcesModal(Number(delSourcesBtn.dataset.deleteSourcesId));
+      openDeleteSourcesModal(Number(delSourcesBtn.dataset.deleteSourcesId), null);
       return;
     }
 
@@ -2220,6 +2901,7 @@
       await enqueueIds([Number(queueBtn.dataset.queueId)]);
       return;
     }
+
     const pauseBtn = e.target.closest("[data-pause-id]");
     if (pauseBtn) {
       const id = Number(pauseBtn.dataset.pauseId);
@@ -2231,14 +2913,22 @@
       }
       return;
     }
+
     const editBtn = e.target.closest("[data-edit-id]");
     if (editBtn) {
       openMetaModal(Number(editBtn.dataset.editId));
       return;
     }
+
     const delBtn = e.target.closest("[data-delete-id]");
     if (delBtn) {
       openDeleteModal(Number(delBtn.dataset.deleteId));
+    }
+  });
+
+  els.deleteSourcesOpenMergedBtn.addEventListener("click", () => {
+    if (state.pendingDeleteSourcesId) {
+      openVideoInPlayer(state.pendingDeleteSourcesId);
     }
   });
 
@@ -2260,10 +2950,14 @@
 
   els.confirmDeleteSourcesBtn.addEventListener("click", async () => {
     const id = state.pendingDeleteSourcesId;
+    const partIds = state.pendingDeleteSourcesPartIds;
     if (!id) return;
     els.confirmDeleteSourcesBtn.disabled = true;
     try {
-      const res = await api(`/api/videos/${id}/delete-sources`, { method: "POST" });
+      const res = await api(`/api/videos/${id}/delete-sources`, {
+        method: "POST",
+        body: JSON.stringify({ part_ids: partIds }),
+      });
       closeModal("deleteSourcesModal");
       toast(t("toastSourcesDeleted", res.deleted_count, formatBytes(res.freed_bytes)));
       await refreshVideos();
@@ -2289,6 +2983,11 @@
 
   async function init() {
     applyStaticTranslations();
+    document.querySelectorAll("[data-layout]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.layout === state.layout);
+    });
+    if (els.sortSelect) els.sortSelect.value = state.sort;
+
     try {
       const snap = await api("/api/state");
       const cfg = snap.config || {};
