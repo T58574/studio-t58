@@ -68,6 +68,10 @@ class DeleteSourcesRequest(BaseModel):
     part_ids: list[int] | None = None
 
 
+class DeleteBatchRequest(BaseModel):
+    video_ids: list[int]
+
+
 class ConfigUpdateRequest(BaseModel):
     watch_folder: str | None = None
     max_concurrent: int | None = None
@@ -567,6 +571,12 @@ def create_app(
         if not updated:
             raise HTTPException(status_code=404, detail="Видео не найдено.")
         return updated
+
+    @app.post("/api/videos/delete-batch")
+    async def post_delete_batch(req: DeleteBatchRequest) -> dict[str, Any]:
+        if not req.video_ids:
+            raise HTTPException(status_code=400, detail="Не выбраны видео для удаления.")
+        return await asyncio.to_thread(app_manager.delete_videos, req.video_ids)
 
     @app.post("/api/videos/{video_id}/delete-local")
     async def post_delete_local(video_id: int) -> dict[str, Any]:

@@ -1117,7 +1117,7 @@
 
   function renderCatalogVideoDropdown() {
     const videos = S.getVideos() || [];
-    const active = videos.filter((v) => !v.local_deleted && !v.hidden);
+    const active = videos.filter((v) => !v.local_deleted);
     const list = active.length ? active : videos;
     if (!list.length) {
       els.targetVideoSelect.innerHTML = `<option value="">${S.escapeHtml(st("noCatalogVideos"))}</option>`;

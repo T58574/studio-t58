@@ -41,11 +41,13 @@ def move_to_trash(path: Path) -> bool:
 
     if sys.platform == "win32":
         resolved = str(target.resolve())
+        # SHFileOperationW expects a double-null-terminated string list;
+        # create_unicode_buffer appends one NUL, so resolved + "\0" ends with "\0\0".
+        p_from_buf = ctypes.create_unicode_buffer(resolved + "\0")
         op = _SHFILEOPSTRUCTW()
         op.hwnd = None
         op.wFunc = _FO_DELETE
-        # SHFileOperationW expects a double-null-terminated string list.
-        op.pFrom = resolved + "\0\0"
+        op.pFrom = ctypes.cast(p_from_buf, wintypes.LPCWSTR)
         op.pTo = None
         op.fFlags = _FOF_ALLOWUNDO | _FOF_NOCONFIRMATION | _FOF_SILENT | _FOF_NOERRORUI
         op.fAnyOperationsAborted = False

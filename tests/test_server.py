@@ -82,11 +82,6 @@ def test_full_scan_upload_and_safe_delete_flow(tmp_path):
             assert m.json()["description"] == "Recorded in 4K60"
             assert m.json()["tags"] == "archive, gameplay, uncut"
 
-            # 3. Deleting before upload must be rejected!
-            del_early = client.post(f"/api/videos/{vid_id}/delete-local")
-            assert del_early.status_code == 400
-            assert clip.exists()
-
             # 3. Enqueue and wait for upload to complete
             q = client.post("/api/queue", json={"video_ids": [vid_id]})
             assert q.status_code == 200
@@ -288,5 +283,102 @@ def test_prune_missing_and_batch_hide_and_thumb_404(tmp_path):
             ct = client.post("/api/cache/clear-thumbs")
             assert ct.status_code == 200
             assert "cleared" in ct.json()
+    finally:
+        manager.shutdown()
+
+
+def test_delete_unuploaded_and_batch_delete_with_active_guard(tmp_path):
+    paths = AppPaths.from_root(tmp_path / "app")
+    cfg = ConfigStore(paths.config_file)
+    db = Database(paths.db_file)
+    auth = FakeAuth(tmp_path)
+    manager = UploadManager(
+        db=db,
+        config_store=cfg,
+        auth=auth,
+        uploader_factory=lambda chunk_bytes: FakeUploader(),
+    )
+    app = create_app(paths=paths, db=db, config_store=cfg, auth=auth, manager=manager)
+
+    videos_dir = tmp_path / "videos"
+    videos_dir.mkdir()
+    old_t = time.time() - 600
+
+    f_single = videos_dir / "junk_single.mp4"
+    f_batch_new = videos_dir / "batch_new.mp4"
+    f_batch_up = videos_dir / "batch_uploaded.mp4"
+    f_queued = videos_dir / "stay_queued.mp4"
+    for f, payload in [
+        (f_single, b"1" * 120),
+        (f_batch_new, b"2" * 250),
+        (f_batch_up, b"3" * 400),
+        (f_queued, b"4" * 300),
+    ]:
+        f.write_bytes(payload)
+        os.utime(f, (old_t, old_t))
+
+    try:
+        with TestClient(app) as client:
+            r = client.post("/api/scan", json={"folder": str(videos_dir)})
+            assert r.status_code == 200
+            by_name = {v["filename"]: v for v in r.json()["videos"]}
+
+            # 1. Single delete of unuploaded 'new' video removes file & DB row
+            single_id = by_name["junk_single.mp4"]["id"]
+            del_single = client.post(f"/api/videos/{single_id}/delete-local")
+            assert del_single.status_code == 200
+            body = del_single.json()
+            assert body["freed_bytes"] == 120
+            assert body["existed"] is True
+            assert body["removed_from_catalog"] is True
+            assert not f_single.exists()
+            assert db.get_video(single_id) is None
+
+            # 2. Prepare mixed batch: uploaded + new + queued (pause manager so queued stays queued)
+            manager.pause_all()
+            up_id = by_name["batch_uploaded.mp4"]["id"]
+            new_id = by_name["batch_new.mp4"]["id"]
+            queued_id = by_name["stay_queued.mp4"]["id"]
+            db.mark_uploaded(up_id, "yt_batch_up", 400)
+            db.queue_videos([queued_id])
+
+            # Single delete of queued video must be rejected
+            blocked = client.post(f"/api/videos/{queued_id}/delete-local")
+            assert blocked.status_code == 400
+            assert f_queued.exists()
+
+            # Empty batch must be rejected
+            empty_res = client.post("/api/videos/delete-batch", json={"video_ids": []})
+            assert empty_res.status_code == 400
+
+            # Batch delete deletes new + uploaded, skips queued with error
+            batch_res = client.post(
+                "/api/videos/delete-batch",
+                json={"video_ids": [new_id, up_id, queued_id, new_id]},
+            )
+            assert batch_res.status_code == 200
+            bdata = batch_res.json()
+            assert bdata["deleted_count"] == 2
+            assert set(bdata["deleted_ids"]) == {new_id, up_id}
+            assert bdata["freed_bytes"] == 250 + 400
+            assert len(bdata["errors"]) == 1
+            assert "stay_queued.mp4" in bdata["errors"][0]
+
+            assert not f_batch_new.exists()
+            assert not f_batch_up.exists()
+            assert f_queued.exists()
+            assert db.get_video(new_id) is None
+            up_row = db.get_video(up_id)
+            assert up_row is not None and up_row["local_deleted"] == 1
+
+            # 3. Missing unuploaded entry can also be deleted cleanly from catalog
+            orphan = db.upsert_scanned_file(
+                str(videos_dir / "missing.mp4"), "missing.mp4", "missing", 99, old_t
+            )
+            del_missing = client.post(f"/api/videos/{orphan['id']}/delete-local")
+            assert del_missing.status_code == 200
+            assert del_missing.json()["existed"] is False
+            assert del_missing.json()["freed_bytes"] == 0
+            assert db.get_video(orphan["id"]) is None
     finally:
         manager.shutdown()

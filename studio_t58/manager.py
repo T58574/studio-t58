@@ -12,7 +12,9 @@ from typing import Any
 from studio_t58.auth import AuthError, YouTubeAuth
 from studio_t58.config import ConfigStore
 from studio_t58.db import (
+    STATUS_QUEUED,
     STATUS_UPLOADED,
+    STATUS_UPLOADING,
     Database,
     seconds_until_pt_midnight,
 )
@@ -157,31 +159,123 @@ class UploadManager:
         self._wake.set()
         self._notify()
 
-    def delete_local_file(self, video_id: int) -> dict[str, Any]:
-        """Safely delete a local video file after confirming it is uploaded in DB."""
+    def _delete_one_video(
+        self,
+        video_id: int,
+        *,
+        log_event: bool = True,
+        notify: bool = True,
+    ) -> dict[str, Any]:
+        """Move a video file to the OS Recycle Bin and update or remove its catalog row.
+
+        Blocks deletion while a video is queued or actively uploading.
+        Uploaded videos retain their DB archive row (marked local_deleted=1);
+        unuploaded videos are removed from the catalog table cleanly.
+        """
         row = self.db.get_video(video_id)
         if not row:
             raise LookupError("Видео не найдено в базе.")
-        if row["status"] != STATUS_UPLOADED:
-            raise ValueError("Удалять можно только уже загруженные на YouTube видео.")
+        with self._lock:
+            is_active = video_id in self._active
+        if is_active or row["status"] in (STATUS_UPLOADING, STATUS_QUEUED):
+            raise ValueError(
+                "Нельзя удалить видео, пока оно в очереди или загружается. Сначала поставь на паузу."
+            )
 
         path = Path(row["path"])
-        freed = row["size"]
+        existed = path.exists()
+        freed = 0
         trashed = False
-        if path.exists():
+        if existed:
+            try:
+                freed = path.stat().st_size
+            except OSError:
+                freed = int(row.get("size") or 0)
             trashed = move_to_trash(path)
-        self.db.mark_local_deleted(video_id)
-        self.db.log_event(
-            "info",
-            f"Удалён локальный файл ({'Корзина' if trashed else 'диск'}): {row['filename']}",
-            video_id=video_id,
-        )
-        self._notify()
+
+        if row["status"] == STATUS_UPLOADED:
+            self.db.mark_local_deleted(video_id)
+            removed_from_catalog = False
+        else:
+            self.db.delete_video(video_id)
+            removed_from_catalog = True
+
+        if log_event:
+            if existed:
+                self.db.log_event(
+                    "info",
+                    f"Удалён файл ({'Корзина' if trashed else 'диск'}): {row['filename']}",
+                    video_id=video_id if not removed_from_catalog else None,
+                )
+            else:
+                self.db.log_event(
+                    "info",
+                    f"Удалена запись из каталога: {row['filename']}",
+                )
+        if notify:
+            self._notify()
         return {
             "id": video_id,
             "filename": row["filename"],
             "freed_bytes": freed,
             "trashed": trashed,
+            "existed": existed,
+            "removed_from_catalog": removed_from_catalog,
+        }
+
+    def delete_local_file(self, video_id: int) -> dict[str, Any]:
+        """Delete a single catalog video (moving its local file to Recycle Bin)."""
+        return self._delete_one_video(video_id, log_event=True, notify=True)
+
+    def delete_videos(self, video_ids: list[int]) -> dict[str, Any]:
+        """Batch-delete catalog videos, moving local files to Recycle Bin."""
+        unique_ids: list[int] = []
+        seen: set[int] = set()
+        for raw_id in video_ids:
+            vid = int(raw_id)
+            if vid not in seen:
+                seen.add(vid)
+                unique_ids.append(vid)
+
+        deleted_ids: list[int] = []
+        freed_bytes = 0
+        trashed_any = False
+        existed_count = 0
+        errors: list[str] = []
+
+        for vid in unique_ids:
+            row = self.db.get_video(vid)
+            label = row["filename"] if row else f"#{vid}"
+            try:
+                res = self._delete_one_video(vid, log_event=False, notify=False)
+                deleted_ids.append(vid)
+                freed_bytes += int(res["freed_bytes"])
+                if res["trashed"]:
+                    trashed_any = True
+                if res["existed"]:
+                    existed_count += 1
+            except (LookupError, ValueError, OSError) as exc:
+                errors.append(f"{label}: {exc}")
+
+        if deleted_ids:
+            if existed_count > 0:
+                self.db.log_event(
+                    "info",
+                    f"Удалено видео ({'Корзина' if trashed_any else 'диск'}): {len(deleted_ids)}",
+                )
+            else:
+                self.db.log_event(
+                    "info",
+                    f"Удалено записей из каталога: {len(deleted_ids)}",
+                )
+            self._notify()
+
+        return {
+            "deleted_ids": deleted_ids,
+            "deleted_count": len(deleted_ids),
+            "freed_bytes": freed_bytes,
+            "trashed": trashed_any,
+            "errors": errors,
         }
 
     def live_state(self) -> dict[str, Any]:

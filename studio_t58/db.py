@@ -563,6 +563,17 @@ class Database:
             finally:
                 conn.close()
 
+    def delete_video(self, video_id: int) -> bool:
+        """Delete a video record from the catalog table."""
+        with self._lock:
+            conn = _connect(self.db_path)
+            try:
+                cur = conn.execute("DELETE FROM videos WHERE id = ?", (video_id,))
+                conn.commit()
+                return cur.rowcount > 0
+            finally:
+                conn.close()
+
     def set_video_hidden(self, video_id: int, hidden: bool) -> bool:
         now = utc_now_iso()
         with self._lock:
