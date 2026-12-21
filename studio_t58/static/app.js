@@ -10,9 +10,9 @@
       signInGoogle: "Sign in with Google",
       openingBrowser: "Opening browser…",
       speedLabel: "Speed",
-      speedTooltip: "Combined upload speed across active streams",
+      speedTooltip: "Total upload speed",
       quotaLabel: "Quota",
-      quotaTooltip: "Default YouTube Data API v3 quota: 6 uploads/day, resets at midnight Pacific Time",
+      quotaTooltip: "YouTube API daily quota: 6 uploads, resets midnight PT",
       streamsLabel: "Streams",
       eventLogShort: "Log",
       settings: "Settings",
@@ -24,26 +24,28 @@
       channelLimitTitle: "Daily channel upload limit reached",
       channelLimitResumeIn: (dur) => `YouTube enforces a rolling 24-hour upload limit on this channel (not midnight PT). Next automatic retry in ${dur}.`,
       tryNow: "Try now",
-      folderPlaceholder: "Path to video folder, e.g. D:\\Videos\\Captures",
+      folderPlaceholder: "Video folder path",
       chooseFolder: "Choose folder",
       chooseFolderShort: "Folder",
       scan: "Scan",
       scanning: "Scanning…",
       includeSubfolders: "Include subfolders",
-      archivedTotal: "Archived total:",
-      freedOnDisk: "Freed on disk:",
-      activeMergeTitle: "Active render",
-      cancelRender: "Cancel render",
+      archivedTotal: "Archived:",
+      freedOnDisk: "Freed:",
+      activeMergeTitle: "Merging",
+      cancelRender: "Cancel",
       cancellingRender: "Cancelling…",
-      activeUploads: "Active uploads",
+      activeUploads: "Uploads",
       pauseAll: "Pause all",
       resumeQueue: "Resume queue",
-      queuePausedHint: "Queue is paused. Click «Resume queue» to continue uploading.",
-      tabActive: "Active",
+      queuePausedHint: "Queue is paused.",
+      tabActive: "All",
       tabAll: "All",
+      tabUnmerged: "Unmerged",
       tabNew: "New",
       tabMerged: "Merged",
-      tabWorking: "In progress",
+      tabSources: "Used",
+      tabWorking: "Active",
       tabUploaded: "Uploaded",
       tabErrors: "Errors",
       sortDateDesc: "Newest first",
@@ -53,10 +55,15 @@
       sortNameAsc: "Name A–Z",
       layoutGrid: "Grid view",
       layoutTable: "Table view",
-      onlyUnuploadedLabel: "Unuploaded only",
-      onlyUnuploadedHint: "Show only unuploaded videos in the main list (uploaded videos stay in the Uploaded tab)",
-      groupByCompatLabel: "Lossless groups",
-      groupByCompatHint: "Group videos that can be merged without re-encoding",
+      onlyUnuploadedLabel: "Unuploaded",
+      onlyUnuploadedHint: "Hide uploaded videos from the main list",
+      groupByCompatLabel: "Groups",
+      groupByCompatHint: "Group compatible clips for lossless copy",
+      autoPickLabel: "Auto-pick",
+      autoPickHint: "Pick oldest compatible unmerged clips up to 12h and load into Merge",
+      toastAutoPickLoaded: (n, dur, copy) =>
+        `Auto-picked: ${formatClipsCount(n, "en")} · ${dur}${copy ? " · Copy" : " · Re-encode"}`,
+      toastAutoPickEmpty: "No unmerged clip pair under 12h found",
       probeProgress: (done, total) => `Analyzing ${done}/${total}…`,
       groupName: (n) => `Group ${n}`,
       groupShort: (n) => `G${n}`,
@@ -65,32 +72,32 @@
       groupUnprobedLabel: "Pending analysis",
       groupUnprobedHint: "Waiting for ffprobe metadata",
       groupSelectBtn: "Select",
-      groupMergeBtn: (n) => `Merge (${n})`,
-      groupMergeUnder12hBtn: (n) => `≤12h (${n})`,
+      groupMergeBtn: (n) => `Merge · ${n}`,
+      groupMergeUnder12hBtn: (n) => `≤12h · ${n}`,
       groupYtLimitPill: ">12h YT limit",
       groupMkvOnly: "MKV only",
       groupMergedOutputsLabel: "Merged videos",
-      groupMergedOutputsHint: "Finished merged outputs ready to inspect or upload",
-      groupAlreadyMergedLabel: "Already merged (sources)",
-      groupAlreadyMergedHint: "Already included in a completed merge",
-      groupDeleteMergedSourcesBtn: (n) => `Recycle Bin (${n})`,
-      mergedSourceBadge: "Merged ✓",
-      mergedSourceTooltip: (name) => `Included in ${name} — click to inspect composition or delete sources`,
+      groupMergedOutputsHint: "Ready to open or upload",
+      groupAlreadyMergedLabel: "Used in merges",
+      groupAlreadyMergedHint: "Already included in a merge",
+      groupDeleteMergedSourcesBtn: (n) => `Recycle Bin · ${n}`,
+      mergedSourceBadge: "Used ✓",
+      mergedSourceTooltip: (name) => `In ${name} — click to inspect`,
       mergeBannerDoneTitle: (name) => `Merge ready: ${name}`,
-      mergeBannerDoneSub: (n, mode, dur, size) => `${n} clips · ${mode} · ${dur} · ${size}`,
+      mergeBannerDoneSub: (n, mode, dur, size) => `${formatClipsCount(n, "en")} · ${mode} · ${dur} · ${size}`,
       mergeBannerErrorTitle: (name) => `Merge failed: ${name}`,
       mergeBannerCancelledTitle: (name) => `Merge cancelled: ${name}`,
-      mergeBannerPartsBtn: "Composition & sources",
+      mergeBannerPartsBtn: "Parts",
       toastMergeFailed: (err) => `Merge failed: ${err}`,
       toastMergeCancelledDone: "Merge cancelled",
-      groupFilterTooltip: "Click to filter by this lossless group",
-      groupFilterActiveTooltip: "Click to clear group filter",
+      groupFilterTooltip: "Filter by this group",
+      groupFilterActiveTooltip: "Clear group filter",
       soloBadge: "Unique",
       noAudio: "No audio",
       copyMatchBadge: "Copy ✓",
       copyMismatchBadge: "Re-encode",
-      copyMismatchTooltip: (reason) => `Needs re-encode with current merge clips: ${reason}`,
-      toastGroupAddedToMerge: (n) => `Added ${n} compatible clips to Merge`,
+      copyMismatchTooltip: (reason) => `Needs re-encode: ${reason}`,
+      toastGroupAddedToMerge: (n) => `Added to Merge: ${n}`,
       groupVideoCount: (n) => `${n} pcs`,
       diffVideoCodec: "video codec",
       diffResolution: "resolution",
@@ -102,22 +109,25 @@
       diffAudioChannels: "audio channels",
       diffMp4Codec: "codec requires MKV for stream-copy",
       deleteBtn: "Delete",
-      deleteSelected: "Delete selected",
-      deleteSelectedCount: (n) => `Delete (${n})`,
-      searchPlaceholder: "Search by filename…",
-      selectAllNew: "Select all new",
+      deleteSelected: "Delete",
+      deleteSelectedCount: (n) => `Delete · ${n}`,
+      searchPlaceholder: "Search…",
       selectAllVisible: "Select all",
-      clearSelection: "Clear selection",
-      shiftSelectHint: "Shift+click selects a range",
-      nothingSelected: "Nothing selected",
-      selectedCount: (n, size) => `Selected: ${n} (${size})`,
-      sendToMerge: "Merge selected",
-      uploadSelected: "Start upload",
-      uploadSelectedCount: (n) => `Start upload (${n})`,
-      emptyInitialTitle: "Choose a folder and click Scan",
-      emptyInitialSub: "STUDIO-T58 will check your local database and show what is already on YouTube and what is ready to upload.",
-      emptyFilterTitle: "No files match this filter",
-      emptyFilterSub: "Try switching tabs, turning off the unuploaded filter, or clearing the search box.",
+      selectAllTooltip: "Shift+click or drag to select multiple",
+      selectShort: "Select",
+      selectedShort: "Selected",
+      clearSelection: "Clear",
+      nothingSelected: "",
+      selectedCount: (n, size) => `Selected ${n} · ${size}`,
+      sendToMerge: "Merge",
+      uploadSelected: "Upload",
+      uploadSelectedCount: (n) => `Upload · ${n}`,
+      uploadMenuTitle: "Upload to",
+      uploadTargetNotConnected: "not connected",
+      emptyInitialTitle: "Choose a folder and scan",
+      emptyInitialSub: "Pick your recordings folder to load videos.",
+      emptyFilterTitle: "Nothing here",
+      emptyFilterSub: "Try another tab or clear search.",
       eventLog: "Event log",
       noEvents: "No events yet.",
       settingsTitle: "Settings",
@@ -133,15 +143,15 @@
       pruneMissingBtn: "Clean missing entries",
       clearThumbsBtn: "Clear preview cache",
       privacyLabel: "Visibility for new uploads",
-      privacyPrivate: "Private (personal archive)",
+      privacyPrivate: "Private",
       privacyUnlisted: "Unlisted",
       privacyPublic: "Public",
       privacyHint: "Unverified YouTube API projects keep uploaded videos locked as private.",
       chunkLabel: "Chunk size",
-      chunk16: "16 MB (saves progress more frequently)",
-      chunk32: "32 MB (recommended for 1–5h videos)",
-      chunk64: "64 MB (maximum throughput on fast links)",
-      chunkHint: "Upload session and byte offset are saved after each chunk so restarts never lose progress.",
+      chunk16: "16 MB",
+      chunk32: "32 MB · recommended",
+      chunk64: "64 MB",
+      chunkHint: "Progress is saved after each chunk so restarts never lose it.",
       defaultDescLabel: "Default description",
       defaultDescPlaceholder: "Used when a video has no custom description",
       defaultTagsLabel: "Default tags",
@@ -232,12 +242,12 @@
       deleteSourcesLead: "Source clips will be moved to the Recycle Bin while keeping the composition list in history.",
       deleteSourcesNotUploadedWarn: "This merged video is not uploaded to YouTube yet. Verify it plays properly before moving source clips to the Recycle Bin.",
       deleteSourcesConfirm: "Move to Recycle Bin",
-      openMergedVideo: "Open merged video",
-      openInPlayer: "Open in system player",
+      openMergedVideo: "Open",
+      openInPlayer: "Open in player",
       revealInFolder: "Show in folder",
       addToMergeShort: "+ Merge",
       inMergeShort: "In merge",
-      deletePartTooltip: "Move this source clip to Recycle Bin",
+      deletePartTooltip: "Move source clip to Recycle Bin",
       openOnYouTube: "Open on YouTube",
       checkInStudio: "Check in Studio",
       deleteFromPc: "Recycle Bin",
@@ -247,9 +257,9 @@
       pause: "Pause",
       pausing: "Pausing…",
       resume: "Resume",
-      addToQueue: "Queue",
-      fileRecording: "Still recording",
-      fileMissing: "File missing",
+      addToQueue: "Upload",
+      fileRecording: "Recording",
+      fileMissing: "Missing",
       statusRecording: "Recording",
       statusNew: "New",
       statusQueued: "Queued",
@@ -259,56 +269,56 @@
       statusError: "Error",
       etaLeft: (dur) => `${dur} left`,
       etaCalc: "calculating…",
-      mergedBadge: (n, dur) => (dur ? `Merged · ${n} parts · ${dur}` : `Merged · ${n} parts`),
-      mergedBadgeShort: (n) => `Merged · ${n} parts`,
-      partsComposition: (mode) => `Built from source clips (${mode})`,
+      mergedBadge: (n, dur) => (dur ? `Merged · ${formatClipsCount(n, "en")} · ${dur}` : `Merged · ${formatClipsCount(n, "en")}`),
+      mergedBadgeShort: (n) => `Merged · ${formatClipsCount(n, "en")}`,
+      partsComposition: (mode) => `Parts · ${mode}`,
       partOnDisk: "on disk",
       partDeleted: "deleted",
       copyTimestamps: "Copy timestamps",
-      timestampsCopied: "Timestamps copied to clipboard",
-      deleteSourcesBtn: (n, size) => `Recycle Bin (${n} · ${size})`,
-      deleteSourcesUnavailableHint: "Source clips cannot be deleted because the merged file is missing and not uploaded.",
-      allSourcesDeleted: "All source clips already removed from PC.",
+      timestampsCopied: "Timestamps copied",
+      deleteSourcesBtn: (n, size) => `Delete sources · ${n} · ${size}`,
+      deleteSourcesUnavailableHint: "Cannot delete sources: merged file is missing and not uploaded.",
+      allSourcesDeleted: "All sources deleted.",
       ffmpegChecking: "Checking FFmpeg…",
-      ffmpegReady: (ver) => `FFmpeg ${ver} ready`,
+      ffmpegReady: (ver) => `FFmpeg ${ver}`,
       ffmpegMissing: "FFmpeg not found",
-      ffmpegMissingSub: "Install FFmpeg (winget install Gyan.FFmpeg) or set its path in Settings.",
-      ffmpegEncoders: (list) => `Encoders: ${list}`,
+      ffmpegMissingSub: "Install FFmpeg or set its path in Settings.",
+      ffmpegEncoders: (list) => list,
       refreshFfmpegShort: "Check",
       mergeAddFiles: "+ Files…",
       mergeTimelineTitle: "Merge order",
-      sortByDate: "By date ↑",
-      sortByName: "By name",
+      sortByDate: "Date ↑",
+      sortByName: "Name",
       clearList: "Clear",
-      mergeDrawerEmptyTitle: "Pick clips from the catalog",
-      mergeDrawerEmptySub: "Click «+ Merge» on any video card, select multiple videos, or add external files above.",
+      mergeDrawerEmptyTitle: "No clips added",
+      mergeDrawerEmptySub: "Click «+ Merge» or «Auto-pick»",
       mergeOutputDirLabel: "Output folder",
-      mergeOutputDirPlaceholder: "Choose where to save merged video",
+      mergeOutputDirPlaceholder: "Output folder",
       mergeFilenameLabel: "Output filename",
-      mergeFilenamePlaceholder: "e.g. Session_2026-12-15_Full",
+      mergeFilenamePlaceholder: "Filename without extension",
       mergeContainerLabel: "Container",
       mergeModeLabel: "Render engine",
-      modeAuto: "Auto (Lossless copy if compatible)",
-      modeCopy: "Lossless Copy (no re-encode)",
-      modeAv1Amf: "GPU · AMD AV1 (RX 7800 XT)",
-      modeHevcAmf: "GPU · AMD HEVC (H.265)",
-      modeH264Amf: "GPU · AMD H.264",
-      modeCpu: "CPU · H.264 (libx264)",
-      mergeQualityLabel: "GPU Quality (QVBR)",
-      qualHigh: "High (archival detail)",
-      qualBalanced: "Balanced (recommended)",
-      qualCompact: "Compact (faster upload)",
-      mergeChaptersLabel: "Add timestamps (chapters) to file & YouTube description",
-      startMergeBtn: "Render merged video",
-      renderingBusy: "Render in progress…",
-      probingClips: "Analyzing clip streams with ffprobe…",
-      compatCopyOk: "Compatible streams · instant lossless copy (0% loss)",
-      compatNeedsGpu: (mode, reason) => `Mixed parameters · GPU render (${mode}) required: ${reason}`,
+      modeAuto: "Auto · copy if compatible",
+      modeCopy: "Copy · no re-encode",
+      modeAv1Amf: "AMD AV1 · GPU",
+      modeHevcAmf: "AMD HEVC · GPU",
+      modeH264Amf: "AMD H.264 · GPU",
+      modeCpu: "CPU · H.264",
+      mergeQualityLabel: "GPU quality",
+      qualHigh: "High",
+      qualBalanced: "Balanced",
+      qualCompact: "Compact",
+      mergeChaptersLabel: "Add chapters to file & description",
+      startMergeBtn: "Start merge",
+      renderingBusy: "Merging…",
+      probingClips: "Checking streams…",
+      compatCopyOk: "Copy · lossless",
+      compatNeedsGpu: (mode, reason) => `GPU render · ${mode}: ${reason}`,
       mergeSummary: (n, dur, size, free) =>
-        `${n} clips · ${dur} · ${size}` + (free ? ` · Free: ${free}` : ""),
+        `${formatClipsCount(n, "en")} · ${dur} · ${size}` + (free ? ` · Free ${free}` : ""),
       toastEnterFolder: "Enter a folder path first",
-      toastScanned: (total, fresh) => `Found ${total} videos (${fresh} new)`,
-      toastQueued: (n) => `Added to queue: ${n}`,
+      toastScanned: (total, fresh) => `Found ${total} videos, ${fresh} new`,
+      toastQueued: (n) => `Queued for YouTube: ${n}`,
       toastSignedIn: "Signed in to Google",
       toastSignedOut: "Signed out",
       toastStreams: (n) => `Concurrent streams: ${n}`,
@@ -330,9 +340,9 @@
       workloadScanning: "Scanning folder…",
       workloadProbing: (done, total) => `Analyzing videos: ${done} / ${total}`,
       workloadThumbs: (n) => `Generating previews: ${n}`,
-      workloadBusyHint: "Catalog may lag until background processing finishes",
+      workloadBusyHint: "Background processing",
       workloadReadyText: "Catalog ready",
-      workloadReadyHint: "All background tasks finished",
+      workloadReadyHint: "Done",
       loadMoreMeta: (shown, total) => `Showing ${shown} of ${total}`,
       loadMoreBtn: (n) => `Load ${n} more`,
       units: ["B", "KB", "MB", "GB", "TB"],
@@ -352,9 +362,9 @@
       signInGoogle: "Войти через Google",
       openingBrowser: "Открываю браузер…",
       speedLabel: "Скорость",
-      speedTooltip: "Суммарная скорость всех активных потоков",
+      speedTooltip: "Суммарная скорость загрузок",
       quotaLabel: "Квота",
-      quotaTooltip: "Стандартная дневная квота YouTube Data API v3: 6 загрузок в сутки, сброс в полночь по Pacific Time",
+      quotaTooltip: "Дневная квота YouTube API: 6 загрузок, сброс в полночь PT",
       streamsLabel: "Потоки",
       eventLogShort: "Журнал",
       settings: "Настройки",
@@ -366,25 +376,27 @@
       channelLimitTitle: "Достигнут суточный лимит загрузок канала",
       channelLimitResumeIn: (dur) => `У канала действует скользящий 24-часовой лимит YouTube (не полночь PT). Следующая автопопытка через ${dur}.`,
       tryNow: "Попробовать сейчас",
-      folderPlaceholder: "Путь к папке с записями, например D:\\Videos\\Captures",
+      folderPlaceholder: "Путь к папке с видео",
       chooseFolder: "Выбрать папку",
       chooseFolderShort: "Папка",
       scan: "Сканировать",
       scanning: "Сканирую…",
-      includeSubfolders: "Включая подпапки",
-      archivedTotal: "Загружено в архив:",
-      freedOnDisk: "Освобождено на ПК:",
-      activeMergeTitle: "Идёт склейка",
-      cancelRender: "Отменить рендер",
+      includeSubfolders: "С подпапками",
+      archivedTotal: "В архиве:",
+      freedOnDisk: "Освобождено:",
+      activeMergeTitle: "Склейка",
+      cancelRender: "Отмена",
       cancellingRender: "Отмена…",
-      activeUploads: "Активные загрузки",
+      activeUploads: "Загрузки",
       pauseAll: "Пауза всех",
-      resumeQueue: "Продолжить очередь",
-      queuePausedHint: "Очередь поставлена на паузу. Нажми «Продолжить очередь», чтобы возобновить загрузку.",
-      tabActive: "Активные",
+      resumeQueue: "Продолжить",
+      queuePausedHint: "Очередь на паузе.",
+      tabActive: "Все",
       tabAll: "Все",
+      tabUnmerged: "Несклеенные",
       tabNew: "Новые",
       tabMerged: "Склейки",
+      tabSources: "Склеено",
       tabWorking: "В работе",
       tabUploaded: "Загружено",
       tabErrors: "Ошибки",
@@ -395,10 +407,15 @@
       sortNameAsc: "По имени А–Я",
       layoutGrid: "Плитка",
       layoutTable: "Таблица",
-      onlyUnuploadedLabel: "Только незагруженные",
-      onlyUnuploadedHint: "Показывать в основном списке только незагруженные видео (загруженные остаются во вкладке «Загружено»)",
-      groupByCompatLabel: "Группы без перекодировки",
-      groupByCompatHint: "Сгруппировать видео, которые склеятся без перекодировки",
+      onlyUnuploadedLabel: "Незагруженные",
+      onlyUnuploadedHint: "Скрывать уже загруженные на YouTube из основного списка",
+      groupByCompatLabel: "По группам",
+      groupByCompatHint: "Сгруппировать видео с одинаковыми потоками для склейки без перекодировки",
+      autoPickLabel: "Автовыбор",
+      autoPickHint: "Подобрать самые старые совместимые несклеенные видео до 12 часов и отправить в склейку",
+      toastAutoPickLoaded: (n, dur, copy) =>
+        `Автовыбор: ${formatClipsCount(n, "ru")} · ${dur}${copy ? " · Copy" : " · рендер"}`,
+      toastAutoPickEmpty: "Нет пары несклеенных клипов короче 12 часов",
       probeProgress: (done, total) => `Анализ ${done}/${total}…`,
       groupName: (n) => `Группа ${n}`,
       groupShort: (n) => `Г${n}`,
@@ -407,32 +424,32 @@
       groupUnprobedLabel: "Ожидают анализа",
       groupUnprobedHint: "Ожидают чтения параметров через ffprobe",
       groupSelectBtn: "Выбрать",
-      groupMergeBtn: (n) => `В склейку (${n})`,
-      groupMergeUnder12hBtn: (n) => `До 12ч (${n})`,
+      groupMergeBtn: (n) => `В склейку · ${n}`,
+      groupMergeUnder12hBtn: (n) => `До 12 ч · ${n}`,
       groupYtLimitPill: ">12ч лимит YT",
       groupMkvOnly: "Только MKV",
       groupMergedOutputsLabel: "Готовые склейки",
-      groupMergedOutputsHint: "Готовые склеенные видео — можно открыть, проверить или загрузить",
-      groupAlreadyMergedLabel: "Уже склеены (исходники)",
-      groupAlreadyMergedHint: "Эти клипы уже вошли в готовую склейку",
-      groupDeleteMergedSourcesBtn: (n) => `В Корзину (${n})`,
+      groupMergedOutputsHint: "Готовы к просмотру и выгрузке",
+      groupAlreadyMergedLabel: "Склеено",
+      groupAlreadyMergedHint: "Уже использованы в склейке",
+      groupDeleteMergedSourcesBtn: (n) => `В Корзину · ${n}`,
       mergedSourceBadge: "Склеено ✓",
-      mergedSourceTooltip: (name) => `Вошло в ${name} — нажми, чтобы открыть состав или удалить исходники`,
+      mergedSourceTooltip: (name) => `В склейке ${name}`,
       mergeBannerDoneTitle: (name) => `Склейка готова: ${name}`,
-      mergeBannerDoneSub: (n, mode, dur, size) => `${n} клипов · ${mode} · ${dur} · ${size}`,
+      mergeBannerDoneSub: (n, mode, dur, size) => `${formatClipsCount(n, "ru")} · ${mode} · ${dur} · ${size}`,
       mergeBannerErrorTitle: (name) => `Ошибка склейки: ${name}`,
       mergeBannerCancelledTitle: (name) => `Склейка отменена: ${name}`,
-      mergeBannerPartsBtn: "Состав и исходники",
+      mergeBannerPartsBtn: "Состав",
       toastMergeFailed: (err) => `Ошибка склейки: ${err}`,
       toastMergeCancelledDone: "Склейка отменена",
-      groupFilterTooltip: "Нажми, чтобы отфильтровать эту группу без перекодировки",
-      groupFilterActiveTooltip: "Нажми, чтобы сбросить фильтр группы",
+      groupFilterTooltip: "Фильтр по этой группе",
+      groupFilterActiveTooltip: "Сбросить фильтр группы",
       soloBadge: "1 шт.",
       noAudio: "Без звука",
       copyMatchBadge: "Copy ✓",
       copyMismatchBadge: "Рендер",
-      copyMismatchTooltip: (reason) => `Потребует перекодировки с текущей склейкой: ${reason}`,
-      toastGroupAddedToMerge: (n) => `В склейку добавлено совместимых клипов: ${n}`,
+      copyMismatchTooltip: (reason) => `Нужна перекодировка: ${reason}`,
+      toastGroupAddedToMerge: (n) => `Добавлено в склейку: ${n}`,
       groupVideoCount: (n) => `${n} шт.`,
       diffVideoCodec: "видеокодек",
       diffResolution: "разрешение",
@@ -444,22 +461,25 @@
       diffAudioChannels: "каналы звука",
       diffMp4Codec: "кодек требует MKV для склейки без перекодировки",
       deleteBtn: "Удалить",
-      deleteSelected: "Удалить выбранные",
-      deleteSelectedCount: (n) => `Удалить (${n})`,
-      searchPlaceholder: "Поиск по имени файла…",
-      selectAllNew: "Выбрать все новые",
+      deleteSelected: "Удалить",
+      deleteSelectedCount: (n) => `Удалить · ${n}`,
+      searchPlaceholder: "Поиск…",
       selectAllVisible: "Выбрать все",
-      clearSelection: "Снять выбор",
-      shiftSelectHint: "Shift+клик выделяет диапазон",
-      nothingSelected: "Ничего не выбрано",
-      selectedCount: (n, size) => `Выбрано: ${n} (${size})`,
-      sendToMerge: "Склеить выбранные",
-      uploadSelected: "Отправить в путь",
-      uploadSelectedCount: (n) => `Отправить в путь (${n})`,
-      emptyInitialTitle: "Укажи папку и нажми «Сканировать»",
-      emptyInitialSub: "STUDIO-T58 сверит файлы с локальной базой и покажет, что уже на YouTube, а что можно отправить в очередь.",
-      emptyFilterTitle: "По этому фильтру ничего нет",
-      emptyFilterSub: "Попробуй переключить вкладку, снять фильтр «Только незагруженные» или очистить поиск.",
+      selectAllTooltip: "Shift+клик или выделение мышкой для нескольких видео",
+      selectShort: "Выбор",
+      selectedShort: "Выбрано",
+      clearSelection: "Снять",
+      nothingSelected: "",
+      selectedCount: (n, size) => `Выбрано ${n} · ${size}`,
+      sendToMerge: "Склеить",
+      uploadSelected: "Выгрузить",
+      uploadSelectedCount: (n) => `Выгрузить · ${n}`,
+      uploadMenuTitle: "Куда выгрузить",
+      uploadTargetNotConnected: "не подключён",
+      emptyInitialTitle: "Укажи папку и сканируй",
+      emptyInitialSub: "Выбери папку с записями, чтобы загрузить список.",
+      emptyFilterTitle: "Пусто",
+      emptyFilterSub: "Смени вкладку или очисти поиск.",
       eventLog: "Журнал событий",
       noEvents: "Событий пока нет.",
       settingsTitle: "Настройки",
@@ -475,15 +495,15 @@
       pruneMissingBtn: "Очистить пустые записи",
       clearThumbsBtn: "Сбросить кэш превью",
       privacyLabel: "Доступ для новых видео",
-      privacyPrivate: "Приватное (личный архив)",
-      privacyUnlisted: "По ссылке (unlisted)",
-      privacyPublic: "Открытое (public)",
-      privacyHint: "Без прохождения аудита YouTube API видео автоматически остаются приватными.",
+      privacyPrivate: "Приватное",
+      privacyUnlisted: "По ссылке",
+      privacyPublic: "Открытое",
+      privacyHint: "Без аудита YouTube API видео остаются приватными.",
       chunkLabel: "Размер чанка",
-      chunk16: "16 МБ (чаще сохраняет прогресс)",
-      chunk32: "32 МБ (рекомендуется для 1–5 ч видео)",
-      chunk64: "64 МБ (максимальный поток на быстром канале)",
-      chunkHint: "Прогресс и сессия докачки сохраняются после каждого чанка — перезапуск ПК не сбросит загрузку.",
+      chunk16: "16 МБ",
+      chunk32: "32 МБ · рекомендуемо",
+      chunk64: "64 МБ",
+      chunkHint: "Прогресс сохраняется после каждого чанка.",
       defaultDescLabel: "Описание по умолчанию",
       defaultDescPlaceholder: "Используется, если у видео не задано своё описание",
       defaultTagsLabel: "Теги по умолчанию",
@@ -574,12 +594,12 @@
       deleteSourcesLead: "Исходные клипы уйдут в Корзину Windows, а состав склейки и таймкоды останутся в истории.",
       deleteSourcesNotUploadedWarn: "Склеенное видео ещё не загружено на YouTube. Проверь, что готовый файл открывается без ошибок. Исходники попадут в Корзину Windows.",
       deleteSourcesConfirm: "В Корзину",
-      openMergedVideo: "Открыть склейку",
+      openMergedVideo: "Открыть",
       openInPlayer: "Открыть в плеере",
       revealInFolder: "Показать в папке",
       addToMergeShort: "+ Склейка",
       inMergeShort: "В склейке",
-      deletePartTooltip: "Отправить этот исходник в Корзину",
+      deletePartTooltip: "Отправить исходник в Корзину",
       openOnYouTube: "Открыть на YouTube",
       checkInStudio: "Проверить в Studio",
       deleteFromPc: "В Корзину",
@@ -589,9 +609,9 @@
       pause: "Пауза",
       pausing: "Пауза…",
       resume: "Продолжить",
-      addToQueue: "В очередь",
-      fileRecording: "Файл ещё пишется",
-      fileMissing: "Файл не найден",
+      addToQueue: "Выгрузить",
+      fileRecording: "Записывается",
+      fileMissing: "Не найден",
       statusRecording: "Записывается",
       statusNew: "Новое",
       statusQueued: "В очереди",
@@ -601,56 +621,56 @@
       statusError: "Ошибка",
       etaLeft: (dur) => `осталось ${dur}`,
       etaCalc: "расчёт…",
-      mergedBadge: (n, dur) => (dur ? `Склейка · ${n} ч. · ${dur}` : `Склейка · ${n} ч.`),
-      mergedBadgeShort: (n) => `Склейка · ${n} ч.`,
-      partsComposition: (mode) => `Состав склейки (${mode})`,
+      mergedBadge: (n, dur) => (dur ? `Склейка · ${formatClipsCount(n, "ru")} · ${dur}` : `Склейка · ${formatClipsCount(n, "ru")}`),
+      mergedBadgeShort: (n) => `Склейка · ${formatClipsCount(n, "ru")}`,
+      partsComposition: (mode) => `Состав · ${mode}`,
       partOnDisk: "на диске",
       partDeleted: "удалён",
       copyTimestamps: "Копировать таймкоды",
       timestampsCopied: "Таймкоды скопированы",
-      deleteSourcesBtn: (n, size) => `Исходники в Корзину (${n} · ${size})`,
-      deleteSourcesUnavailableHint: "Нельзя удалить исходники: склеенный файл отсутствует и не загружен на YouTube.",
-      allSourcesDeleted: "Все исходники уже удалены с ПК.",
+      deleteSourcesBtn: (n, size) => `Исходники в Корзину · ${n} · ${size}`,
+      deleteSourcesUnavailableHint: "Склеенный файл отсутствует и не загружен.",
+      allSourcesDeleted: "Все исходники удалены.",
       ffmpegChecking: "Проверка FFmpeg…",
-      ffmpegReady: (ver) => `FFmpeg ${ver} готов`,
+      ffmpegReady: (ver) => `FFmpeg ${ver}`,
       ffmpegMissing: "FFmpeg не найден",
-      ffmpegMissingSub: "Установи FFmpeg (winget install Gyan.FFmpeg) или укажи путь в настройках.",
-      ffmpegEncoders: (list) => `Энкодеры: ${list}`,
+      ffmpegMissingSub: "Установи FFmpeg или укажи путь в настройках.",
+      ffmpegEncoders: (list) => list,
       refreshFfmpegShort: "Проверить",
       mergeAddFiles: "+ Файлы…",
-      mergeTimelineTitle: "Порядок склейки",
+      mergeTimelineTitle: "Порядок",
       sortByDate: "По дате ↑",
       sortByName: "По имени",
       clearList: "Очистить",
-      mergeDrawerEmptyTitle: "Выбери видео из каталога",
-      mergeDrawerEmptySub: "Нажми «+ Склейка» на карточке, выдели несколько видео галочками или добавь файлы кнопкой сверху.",
+      mergeDrawerEmptyTitle: "Пусто",
+      mergeDrawerEmptySub: "Нажми «+ Склейка» или «Автовыбор»",
       mergeOutputDirLabel: "Куда сохранить",
-      mergeOutputDirPlaceholder: "Выбери папку для готового видео",
+      mergeOutputDirPlaceholder: "Папка сохранения",
       mergeFilenameLabel: "Имя файла",
-      mergeFilenamePlaceholder: "например Session_2026-12-15_Full",
+      mergeFilenamePlaceholder: "Имя без расширения",
       mergeContainerLabel: "Формат",
       mergeModeLabel: "Движок рендера",
-      modeAuto: "Авто (без перекодирования, если совместимы)",
-      modeCopy: "Без перекодирования (Copy)",
-      modeAv1Amf: "GPU · AMD AV1 (RX 7800 XT)",
-      modeHevcAmf: "GPU · AMD HEVC (H.265)",
-      modeH264Amf: "GPU · AMD H.264",
-      modeCpu: "CPU · H.264 (libx264)",
-      mergeQualityLabel: "Качество GPU (QVBR)",
-      qualHigh: "Высокое (архив)",
-      qualBalanced: "Сбалансированное (рекомендую)",
-      qualCompact: "Компактное (быстрее загрузка)",
-      mergeChaptersLabel: "Добавить таймкоды (главы) в файл и описание YouTube",
+      modeAuto: "Авто · без перекодировки",
+      modeCopy: "Copy · без перекодировки",
+      modeAv1Amf: "AMD AV1 · GPU",
+      modeHevcAmf: "AMD HEVC · GPU",
+      modeH264Amf: "AMD H.264 · GPU",
+      modeCpu: "CPU · H.264",
+      mergeQualityLabel: "Качество GPU",
+      qualHigh: "Высокое",
+      qualBalanced: "Среднее",
+      qualCompact: "Компактное",
+      mergeChaptersLabel: "Таймкоды в файл и описание",
       startMergeBtn: "Запустить склейку",
-      renderingBusy: "Идёт рендер…",
-      probingClips: "Анализирую потоки через ffprobe…",
-      compatCopyOk: "Потоки совместимы · мгновенная склейка без потерь",
-      compatNeedsGpu: (mode, reason) => `Разные параметры · нужен GPU-рендер (${mode}): ${reason}`,
+      renderingBusy: "Идёт склейка…",
+      probingClips: "Проверяю потоки…",
+      compatCopyOk: "Copy · без потерь",
+      compatNeedsGpu: (mode, reason) => `GPU-рендер · ${mode}: ${reason}`,
       mergeSummary: (n, dur, size, free) =>
-        `${n} клипов · ${dur} · ${size}` + (free ? ` · Свободно: ${free}` : ""),
+        `${formatClipsCount(n, "ru")} · ${dur} · ${size}` + (free ? ` · свободно ${free}` : ""),
       toastEnterFolder: "Укажи путь к папке с видео",
-      toastScanned: (total, fresh) => `Найдено видео: ${total}, новых: ${fresh}`,
-      toastQueued: (n) => `Отправлено в очередь: ${n}`,
+      toastScanned: (total, fresh) => `Найдено ${total}, новых ${fresh}`,
+      toastQueued: (n) => `В очереди выгрузки на YouTube: ${n}`,
       toastSignedIn: "Вход в Google выполнен",
       toastSignedOut: "Выход из аккаунта выполнен",
       toastStreams: (n) => `Потоков загрузки: ${n}`,
@@ -672,9 +692,9 @@
       workloadScanning: "Сканирование папки…",
       workloadProbing: (done, total) => `Анализ видео: ${done} / ${total}`,
       workloadThumbs: (n) => `Генерация превью: ${n}`,
-      workloadBusyHint: "Интерфейс может подтормаживать до завершения обработки",
+      workloadBusyHint: "Фоновая обработка",
       workloadReadyText: "Каталог готов",
-      workloadReadyHint: "Фоновая обработка завершена, лагов не будет",
+      workloadReadyHint: "Готово",
       loadMoreMeta: (shown, total) => `Показано ${shown} из ${total}`,
       loadMoreBtn: (n) => `Показать ещё (+${n})`,
       units: ["Б", "КБ", "МБ", "ГБ", "ТБ"],
@@ -709,6 +729,31 @@
   const MP4_COMPAT_AUDIO = new Set(["aac", "mp3", "ac3", "eac3", "alac", "opus", "flac"]);
   const PAGE_SIZE_GRID = 24;
   const PAGE_SIZE_TABLE = 48;
+  const MAX_YT_MERGE_SEC = 12 * 3600 - 60;
+  const MERGE_BANNER_HIDE_MS = { done: 7000, cancelled: 5000, failed: 18000 };
+
+  const UPLOAD_TARGETS = [
+    {
+      id: "youtube",
+      label: "YouTube",
+      icon: `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2C0 8.1 0 12 0 12s0 3.9.5 5.8a3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1C24 15.9 24 12 24 12s0-3.9-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg>`,
+    },
+  ];
+
+  function pluralRu(n, one, few, many) {
+    const abs = Math.abs(Math.floor(Number(n) || 0));
+    const mod100 = abs % 100;
+    const mod10 = abs % 10;
+    if (mod100 >= 11 && mod100 <= 19) return many;
+    if (mod10 === 1) return one;
+    if (mod10 >= 2 && mod10 <= 4) return few;
+    return many;
+  }
+
+  function formatClipsCount(n, lang) {
+    if (lang === "ru") return `${n} ${pluralRu(n, "клип", "клипа", "клипов")}`;
+    return `${n} ${n === 1 ? "clip" : "clips"}`;
+  }
 
   const state = {
     lang: localStorage.getItem("studio_t58_lang") || "en",
@@ -730,6 +775,15 @@
     lastProbeRevision: 0,
     lastHandledMergeJobId: null,
     dismissedMergeJobId: null,
+    mergeBannerTimer: null,
+    mergeBannerTimerJobId: null,
+    mergeBannerRemainingMs: 0,
+    mergeBannerStartedAt: 0,
+    mergeBannerHovered: false,
+    uploadMenuIds: [],
+    uploadMenuAnchor: null,
+    marqueeSuppressClick: false,
+    lastShiftKey: false,
     lastEventsKey: "",
     searchDebounceTimer: null,
     mergeDrawerOpen: false,
@@ -805,12 +859,12 @@
     hideCompletedCheckbox: document.getElementById("hideCompletedCheckbox"),
     videoList: document.getElementById("videoList"),
     searchInput: document.getElementById("searchInput"),
-    selectNewBtn: document.getElementById("selectNewBtn"),
     selectAllVisibleBtn: document.getElementById("selectAllVisibleBtn"),
     clearSelectionBtn: document.getElementById("clearSelectionBtn"),
     selectionSummary: document.getElementById("selectionSummary"),
     activeGroupFilterChip: document.getElementById("activeGroupFilterChip"),
     probeProgressPill: document.getElementById("probeProgressPill"),
+    autoSelectMergeBtn: document.getElementById("autoSelectMergeBtn"),
     groupByCompatBtn: document.getElementById("groupByCompatBtn"),
     workloadBanner: document.getElementById("workloadBanner"),
     workloadText: document.getElementById("workloadText"),
@@ -913,6 +967,8 @@
     deleteSourcesList: document.getElementById("deleteSourcesList"),
     deleteSourcesOpenMergedBtn: document.getElementById("deleteSourcesOpenMergedBtn"),
     confirmDeleteSourcesBtn: document.getElementById("confirmDeleteSourcesBtn"),
+    uploadMenuPopover: document.getElementById("uploadMenuPopover"),
+    selectionMarquee: document.getElementById("selectionMarquee"),
     toastContainer: document.getElementById("toastContainer"),
   };
 
@@ -1279,6 +1335,7 @@
         state.lastHandledMergeJobId = lastResult.job_id;
         if (lastResult.status === "done") {
           toast(t("toastMergeDone"));
+          setCatalogFilter("unmerged", false);
         } else if (lastResult.status === "cancelled") {
           toast(t("toastMergeCancelledDone"));
         } else if (lastResult.status === "failed") {
@@ -1286,6 +1343,7 @@
         }
       } else if (mergeFinishedNow) {
         toast(t("toastMergeDone"));
+        setCatalogFilter("unmerged", false);
       }
       refreshVideos();
     } else if (currActive !== prevActive || currUploaded !== prevUploaded || probeUpdated) {
@@ -1379,11 +1437,44 @@
     if (barEl) barEl.style.width = `${pct}%`;
   }
 
+  function clearMergeBannerTimer() {
+    if (state.mergeBannerTimer) {
+      clearTimeout(state.mergeBannerTimer);
+      state.mergeBannerTimer = null;
+    }
+  }
+
+  function scheduleMergeBannerHide(jobId, durationMs) {
+    clearMergeBannerTimer();
+    state.mergeBannerTimerJobId = jobId;
+    state.mergeBannerRemainingMs = durationMs;
+    if (state.mergeBannerHovered) return;
+    state.mergeBannerStartedAt = Date.now();
+    state.mergeBannerTimer = setTimeout(() => {
+      state.mergeBannerTimer = null;
+      state.dismissedMergeJobId = jobId;
+      if (els.lastMergeBanner) {
+        els.lastMergeBanner.classList.add("hidden");
+        els.lastMergeBanner.dataset.renderKey = "";
+      }
+    }, durationMs);
+  }
+
+  function dismissMergeBanner(jobId) {
+    clearMergeBannerTimer();
+    state.dismissedMergeJobId = jobId;
+    if (els.lastMergeBanner) {
+      els.lastMergeBanner.classList.add("hidden");
+      els.lastMergeBanner.dataset.renderKey = "";
+    }
+  }
+
   function renderLastMergeBanner(mergeLive) {
     if (!els.lastMergeBanner) return;
     const active = mergeLive?.active || null;
     const res = mergeLive?.last_result || null;
     if (active || !res || res.job_id === state.dismissedMergeJobId) {
+      clearMergeBannerTimer();
       els.lastMergeBanner.classList.add("hidden");
       return;
     }
@@ -1419,10 +1510,12 @@
       sub = "";
     }
 
+    const autoHideMs = MERGE_BANNER_HIDE_MS[status] || 7000;
     const renderKey = `${res.job_id}:${status}:${state.lang}`;
     if (els.lastMergeBanner.dataset.renderKey !== renderKey) {
       els.lastMergeBanner.dataset.renderKey = renderKey;
       els.lastMergeBanner.className = `panel merge-result-banner ${statusClass}`;
+      els.lastMergeBanner.style.setProperty("--banner-hide-ms", `${autoHideMs}ms`);
       els.lastMergeBanner.innerHTML = `
         <div class="merge-result-info">
           <span class="merge-result-dot"></span>
@@ -1435,7 +1528,9 @@
           ${actions}
           <button class="icon-close" type="button" data-dismiss-merge-banner="${res.job_id}" aria-label="Dismiss">&times;</button>
         </div>
+        <span class="merge-result-timer" aria-hidden="true"></span>
       `;
+      scheduleMergeBannerHide(res.job_id, autoHideMs);
     } else {
       els.lastMergeBanner.classList.remove("hidden");
     }
@@ -1689,7 +1784,26 @@
       node.classList.toggle("is-selected", isSel);
       const cb = node.querySelector(`[data-select-id="${vid}"]`);
       if (cb) cb.checked = isSel;
+      const selBtn = node.querySelector(`[data-select-btn="${vid}"]`);
+      if (selBtn) {
+        selBtn.classList.toggle("is-checked", isSel);
+        selBtn.setAttribute("aria-pressed", isSel ? "true" : "false");
+        const innerCb = selBtn.querySelector(".card-checkbox");
+        if (innerCb) innerCb.checked = isSel;
+        const lbl = selBtn.querySelector(".thumb-select-label");
+        if (lbl) lbl.textContent = isSel ? t("selectedShort") : t("selectShort");
+      }
     });
+  }
+
+  function setCatalogFilter(filter, rerender = true) {
+    state.filter = filter || "all";
+    state.lastSelectedId = null;
+    state.sectionLimits.clear();
+    document.querySelectorAll(".tab[data-filter]").forEach((item) => {
+      item.classList.toggle("active", item.dataset.filter === state.filter);
+    });
+    if (rerender) renderVideoList();
   }
 
   function baseFilteredVideos() {
@@ -1700,15 +1814,20 @@
         return false;
       }
 
-      if (state.filter === "new") return v.status === "new" && v.exists_on_disk;
-      if (state.filter === "merged") return Boolean(v.merge_info?.parts?.length);
+      if (state.filter === "unmerged") {
+        if (isMergedOutput(v) || isAlreadyMergedSource(v)) return false;
+        if (state.hideCompleted && isCompletedOrGone(v)) return false;
+        return true;
+      }
+      if (state.filter === "merged") return isMergedOutput(v);
+      if (state.filter === "sources") return isAlreadyMergedSource(v);
       if (state.filter === "working") {
         return v.status === "queued" || v.status === "uploading" || v.status === "paused";
       }
       if (state.filter === "uploaded") return v.status === "uploaded";
       if (state.filter === "error") return v.status === "error";
 
-      // Default "all" / "Active" tab respects unuploaded-only toggle
+      // Default "all" tab respects unuploaded-only toggle
       if (state.hideCompleted && isCompletedOrGone(v)) {
         return false;
       }
@@ -2096,13 +2215,19 @@
 
   function updateCounts() {
     const visible = state.videos.filter((v) => isVisibleInCatalog(v));
-    const activeCount = state.hideCompleted
+    const allCount = state.hideCompleted
       ? visible.filter((v) => !isCompletedOrGone(v)).length
       : visible.length;
+    const unmergedCount = visible.filter((v) => {
+      if (isMergedOutput(v) || isAlreadyMergedSource(v)) return false;
+      if (state.hideCompleted && isCompletedOrGone(v)) return false;
+      return true;
+    }).length;
     const counts = {
-      all: activeCount,
-      new: visible.filter((v) => v.status === "new" && v.exists_on_disk).length,
-      merged: visible.filter((v) => Boolean(v.merge_info?.parts?.length)).length,
+      all: allCount,
+      unmerged: unmergedCount,
+      merged: visible.filter((v) => isMergedOutput(v)).length,
+      sources: visible.filter((v) => isAlreadyMergedSource(v)).length,
       working: visible.filter((v) => ["queued", "uploading", "paused"].includes(v.status)).length,
       uploaded: visible.filter((v) => v.status === "uploaded").length,
       error: visible.filter((v) => v.status === "error").length,
@@ -2111,9 +2236,16 @@
       const key = el.dataset.count;
       el.textContent = String(counts[key] ?? 0);
     });
+    // Hide secondary status tabs (working, error) when empty unless currently selected
+    for (const key of ["working", "error"]) {
+      const tabEl = document.querySelector(`.tab[data-filter="${key}"]`);
+      if (tabEl) {
+        tabEl.classList.toggle("hidden", counts[key] === 0 && state.filter !== key);
+      }
+    }
     const allLabel = document.querySelector('.tab[data-filter="all"] [data-i18n]');
     if (allLabel) {
-      allLabel.textContent = state.hideCompleted ? t("tabActive") : t("tabAll");
+      allLabel.textContent = t("tabAll");
     }
   }
 
@@ -2131,7 +2263,8 @@
     const mergeableCount = selectedVideos.filter((v) => v.exists_on_disk && !v.is_recording).length;
 
     if (count === 0) {
-      els.selectionSummary.textContent = t("shiftSelectHint");
+      els.selectionSummary.textContent = "";
+      els.selectionSummary.classList.add("hidden");
       els.clearSelectionBtn.classList.add("hidden");
       els.selectionDock.classList.add("hidden");
       els.enqueueSelectedBtn.textContent = t("uploadSelected");
@@ -2142,11 +2275,12 @@
     } else {
       const summary = t("selectedCount", count, formatBytes(totalBytes));
       els.selectionSummary.textContent = summary;
+      els.selectionSummary.classList.remove("hidden");
       els.clearSelectionBtn.classList.remove("hidden");
 
       els.dockSummary.textContent = summary;
       els.enqueueSelectedBtn.textContent =
-        uploadableCount > 0 ? t("uploadSelectedCount", uploadableCount) : t("uploadSelected");
+        uploadableCount > 0 ? `${t("uploadSelectedCount", uploadableCount)} ▾` : `${t("uploadSelected")} ▾`;
       els.enqueueSelectedBtn.disabled = uploadableCount === 0;
       els.dockDeleteBtn.textContent =
         deletableCount > 0 ? t("deleteSelectedCount", deletableCount) : t("deleteSelected");
@@ -2195,14 +2329,14 @@
           )}</button>`
         : "";
 
-    const deleteBtn = `<button class="btn btn-ghost-danger btn-xs" data-delete-id="${v.id}" type="button">${ICONS.trash}<span>${escapeHtml(t("deleteBtn"))}</span></button>`;
+    const deleteBtn = `<button class="btn btn-ghost-danger btn-icon" data-delete-id="${v.id}" type="button" title="${escapeHtml(t("deleteFromPc"))}" aria-label="${escapeHtml(t("deleteBtn"))}">${ICONS.trash}</button>`;
 
     if (v.status === "uploaded" && v.youtube_id) {
       const watchUrl = `https://youtu.be/${encodeURIComponent(v.youtube_id)}`;
       const studioUrl = `https://studio.youtube.com/video/${encodeURIComponent(v.youtube_id)}/edit`;
       const deletePart =
         v.exists_on_disk && !v.local_deleted
-          ? `<button class="btn btn-danger btn-xs" data-delete-id="${v.id}" type="button">${ICONS.trash}<span>${escapeHtml(t("deleteBtn"))}</span></button>`
+          ? `<button class="btn btn-danger btn-icon" data-delete-id="${v.id}" type="button" title="${escapeHtml(t("deleteFromPc"))}" aria-label="${escapeHtml(t("deleteBtn"))}">${ICONS.trash}</button>`
           : `<span class="deleted-tag">${escapeHtml(t("deletedFromPc"))}</span>`;
       return `
         <div class="card-action-group">
@@ -2231,10 +2365,13 @@
       `;
     }
 
-    const label = v.bytes_uploaded > 0 ? t("resume") : t("addToQueue");
+    const uploadBtn =
+      v.bytes_uploaded > 0
+        ? `<button class="btn btn-secondary btn-xs" data-queue-id="${v.id}" type="button">${escapeHtml(t("resume"))}</button>`
+        : `<button class="btn btn-secondary btn-xs" data-upload-menu-id="${v.id}" type="button" aria-haspopup="menu">${escapeHtml(t("addToQueue"))} <span class="btn-caret" aria-hidden="true">▾</span></button>`;
     return `
       <div class="card-action-group">
-        <button class="btn btn-secondary btn-xs" data-queue-id="${v.id}" type="button">${escapeHtml(label)}</button>
+        ${uploadBtn}
         ${mergeBtn}
       </div>
       <div class="card-action-group">
@@ -2258,13 +2395,13 @@
             inMerge ? t("inMergeShort") : t("addToMergeShort")
           )}</button>`
         : "";
-    const deleteBtn = `<button class="btn btn-ghost-danger btn-xs" data-delete-id="${v.id}" type="button">${ICONS.trash}<span>${escapeHtml(t("deleteBtn"))}</span></button>`;
+    const deleteBtn = `<button class="btn btn-ghost-danger btn-icon" data-delete-id="${v.id}" type="button" title="${escapeHtml(t("deleteFromPc"))}" aria-label="${escapeHtml(t("deleteBtn"))}">${ICONS.trash}</button>`;
 
     if (v.status === "uploaded" && v.youtube_id) {
       const watchUrl = `https://youtu.be/${encodeURIComponent(v.youtube_id)}`;
       const deletePart =
         v.exists_on_disk && !v.local_deleted
-          ? `<button class="btn btn-danger btn-xs" data-delete-id="${v.id}" type="button">${ICONS.trash}<span>${escapeHtml(t("deleteBtn"))}</span></button>`
+          ? `<button class="btn btn-danger btn-icon" data-delete-id="${v.id}" type="button" title="${escapeHtml(t("deleteFromPc"))}" aria-label="${escapeHtml(t("deleteBtn"))}">${ICONS.trash}</button>`
           : `<span class="deleted-tag">${escapeHtml(t("deletedFromPc"))}</span>`;
       return `
         ${revealBtn}
@@ -2279,12 +2416,15 @@
     if (!v.exists_on_disk) {
       return `<span class="deleted-tag">${escapeHtml(t("fileMissing"))}</span>${deleteBtn}`;
     }
-    const label = v.bytes_uploaded > 0 ? t("resume") : t("addToQueue");
+    const uploadBtn =
+      v.bytes_uploaded > 0
+        ? `<button class="btn btn-secondary btn-xs" data-queue-id="${v.id}" type="button">${escapeHtml(t("resume"))}</button>`
+        : `<button class="btn btn-secondary btn-xs" data-upload-menu-id="${v.id}" type="button" aria-haspopup="menu">${escapeHtml(t("addToQueue"))} <span class="btn-caret" aria-hidden="true">▾</span></button>`;
     return `
       ${revealBtn}
       <button class="btn btn-ghost btn-icon" data-edit-id="${v.id}" type="button" title="${escapeHtml(t("editMeta"))}">${ICONS.edit}</button>
       ${mergeBtn}
-      <button class="btn btn-secondary btn-xs" data-queue-id="${v.id}" type="button">${escapeHtml(label)}</button>
+      ${uploadBtn}
       ${deleteBtn}
     `;
   }
@@ -2383,15 +2523,24 @@
           </button>
 
           <div class="thumb-overlay-tl">
-            <label class="thumb-check-hit">
+            <button
+              class="thumb-select-btn${checked ? " is-checked" : ""}"
+              type="button"
+              data-select-btn="${v.id}"
+              aria-pressed="${checked ? "true" : "false"}"
+              title="${escapeHtml(t("selectAllTooltip"))}"
+              ${selectable ? "" : "disabled"}
+            >
               <input
                 class="card-checkbox"
                 type="checkbox"
-                data-select-id="${v.id}"
+                tabindex="-1"
+                aria-hidden="true"
                 ${checked ? "checked" : ""}
                 ${selectable ? "" : "disabled"}
               />
-            </label>
+              <span class="thumb-select-label">${escapeHtml(checked ? t("selectedShort") : t("selectShort"))}</span>
+            </button>
             <span data-status-slot>${statusBadgeHtml(v)}</span>
           </div>
 
@@ -2575,7 +2724,7 @@
     return `<div class="compat-group-specs">${pills.join("")}</div>`;
   }
 
-  function pickUnder12hBatch(items, limitSec = 11.5 * 3600) {
+  function pickUnder12hBatch(items, limitSec = MAX_YT_MERGE_SEC) {
     const chronological = [...items]
       .filter((v) => v.exists_on_disk && !v.is_recording)
       .sort((a, b) => (a.mtime || 0) - (b.mtime || 0));
@@ -2583,11 +2732,110 @@
     let acc = 0;
     for (const v of chronological) {
       const d = Number(v.duration_sec || 0);
+      if (d > limitSec) {
+        if (batch.length >= 2) break;
+        continue;
+      }
       if (batch.length >= 2 && acc + d > limitSec) break;
+      if (batch.length === 1 && acc + d > limitSec) {
+        // First pair exceeds 12h; stop to keep chronological order
+        break;
+      }
       batch.push(v);
       acc += d;
     }
     return batch;
+  }
+
+  function autoSelectForMerge() {
+    const candidates = state.videos
+      .filter(
+        (v) =>
+          isVisibleInCatalog(v) &&
+          v.exists_on_disk &&
+          !v.is_recording &&
+          !isMergedOutput(v) &&
+          !isAlreadyMergedSource(v) &&
+          v.status !== "uploaded" &&
+          v.status !== "uploading" &&
+          v.status !== "queued"
+      )
+      .sort((a, b) => (a.mtime || 0) - (b.mtime || 0));
+
+    if (candidates.length < 2) {
+      toast(t("toastAutoPickEmpty"), true);
+      return;
+    }
+
+    const compatCtx = buildCompatContext(candidates);
+    const seenGroups = new Set();
+    let bestBatch = [];
+    let bestIsCopy = false;
+    let bestMp4Ok = true;
+
+    // 1. Prefer the oldest compatible lossless group that yields >= 2 clips within 12h
+    for (const v of candidates) {
+      const gKey = compatCtx.videoKeyById.get(v.id);
+      if (!gKey || seenGroups.has(gKey)) continue;
+      seenGroups.add(gKey);
+      const grp = compatCtx.groupsByKey.get(gKey);
+      if (!grp || !grp.isMulti) continue;
+      const groupItems = candidates.filter((x) => compatCtx.videoKeyById.get(x.id) === gKey);
+      const batch = pickUnder12hBatch(groupItems, MAX_YT_MERGE_SEC);
+      const durSum = batch.reduce((acc, x) => acc + Number(x.duration_sec || 0), 0);
+      if (batch.length >= 2 && durSum <= MAX_YT_MERGE_SEC) {
+        bestBatch = batch;
+        bestIsCopy = true;
+        bestMp4Ok = grp.mp4CopyOk;
+        break;
+      }
+    }
+
+    // 2. Fallback: oldest unmerged clips up to 12h (will trigger GPU re-encode notice)
+    if (bestBatch.length < 2) {
+      const fallback = pickUnder12hBatch(candidates, MAX_YT_MERGE_SEC);
+      const durSum = fallback.reduce((acc, x) => acc + Number(x.duration_sec || 0), 0);
+      if (fallback.length >= 2 && durSum <= MAX_YT_MERGE_SEC) {
+        bestBatch = fallback;
+        bestIsCopy = false;
+        bestMp4Ok = true;
+      }
+    }
+
+    if (bestBatch.length < 2) {
+      toast(t("toastAutoPickEmpty"), true);
+      return;
+    }
+
+    state.mergeTimeline = [];
+    state.mergeProbeResult = null;
+    els.mergeFilenameInput.value = "";
+    if (!bestMp4Ok && state.mergeContainer === "mp4") {
+      setMergeContainerUI("mkv", false);
+    }
+
+    for (const video of bestBatch) {
+      const stem = video.filename.replace(/\.[^.]+$/, "");
+      state.mergeTimeline.push({
+        key: video.path,
+        video_id: video.id ?? null,
+        path: video.path,
+        filename: video.filename,
+        size: video.size || 0,
+        mtime: video.mtime || 0,
+        chapter_title: stem,
+        probed: video.media_info || null,
+      });
+    }
+
+    const totalDur = bestBatch.reduce((acc, x) => acc + Number(x.duration_sec || 0), 0);
+    if (state.filter !== "all" && state.filter !== "unmerged") {
+      setCatalogFilter("unmerged", true);
+    }
+    suggestOutputFilename();
+    setMergeDrawerOpen(true);
+    scheduleMergeProbe();
+    toast(t("toastAutoPickLoaded", bestBatch.length, formatDuration(totalDur), bestIsCopy));
   }
 
   function pageChunkSize() {
@@ -3017,8 +3265,9 @@
     }
   }
 
-  async function enqueueIds(ids) {
+  async function enqueueIds(ids, target = "youtube") {
     if (!ids.length) return;
+    if (target !== "youtube") return;
     try {
       const res = await api("/api/queue", {
         method: "POST",
@@ -3030,6 +3279,55 @@
     } catch (err) {
       toast(err.message, true);
     }
+  }
+
+  function closeUploadMenu() {
+    if (!els.uploadMenuPopover) return;
+    els.uploadMenuPopover.classList.add("hidden");
+    els.uploadMenuPopover.innerHTML = "";
+    state.uploadMenuIds = [];
+    state.uploadMenuAnchor = null;
+  }
+
+  function openUploadMenu(anchorEl, ids) {
+    if (!els.uploadMenuPopover || !anchorEl || !ids.length) return;
+    if (state.uploadMenuAnchor === anchorEl && !els.uploadMenuPopover.classList.contains("hidden")) {
+      closeUploadMenu();
+      return;
+    }
+    state.uploadMenuIds = [...ids];
+    state.uploadMenuAnchor = anchorEl;
+    const isYtAuthed = Boolean(state.snapshot?.auth?.authenticated);
+    const itemsHtml = UPLOAD_TARGETS.map((tgt) => {
+      const sub = tgt.id === "youtube" && !isYtAuthed ? t("uploadTargetNotConnected") : "";
+      return `
+        <button class="upload-menu-item" type="button" role="menuitem" data-upload-target="${escapeHtml(tgt.id)}">
+          <span class="upload-menu-icon is-${escapeHtml(tgt.id)}">${tgt.icon}</span>
+          <span class="upload-menu-label">${escapeHtml(tgt.label)}</span>
+          ${sub ? `<span class="upload-menu-sub">${escapeHtml(sub)}</span>` : ""}
+        </button>
+      `;
+    }).join("");
+
+    els.uploadMenuPopover.innerHTML = `
+      <div class="upload-menu-title">${escapeHtml(t("uploadMenuTitle"))}</div>
+      ${itemsHtml}
+    `;
+    els.uploadMenuPopover.classList.remove("hidden");
+
+    const rect = anchorEl.getBoundingClientRect();
+    const popRect = els.uploadMenuPopover.getBoundingClientRect();
+    const margin = 8;
+    let left = rect.left;
+    if (left + popRect.width > window.innerWidth - margin) {
+      left = Math.max(margin, rect.right - popRect.width);
+    }
+    let top = rect.bottom + 6;
+    if (top + popRect.height > window.innerHeight - margin) {
+      top = Math.max(margin, rect.top - popRect.height - 6);
+    }
+    els.uploadMenuPopover.style.left = `${Math.round(left)}px`;
+    els.uploadMenuPopover.style.top = `${Math.round(top)}px`;
   }
 
   // --- EMBEDDED MERGE DRAWER ---
@@ -3740,6 +4038,29 @@
     });
   }
 
+  if (els.autoSelectMergeBtn) {
+    els.autoSelectMergeBtn.addEventListener("click", autoSelectForMerge);
+  }
+
+  if (els.lastMergeBanner) {
+    els.lastMergeBanner.addEventListener("mouseenter", () => {
+      state.mergeBannerHovered = true;
+      if (state.mergeBannerTimer) {
+        const elapsed = Date.now() - state.mergeBannerStartedAt;
+        state.mergeBannerRemainingMs = Math.max(1200, state.mergeBannerRemainingMs - elapsed);
+        clearMergeBannerTimer();
+      }
+      els.lastMergeBanner.classList.add("is-paused");
+    });
+    els.lastMergeBanner.addEventListener("mouseleave", () => {
+      state.mergeBannerHovered = false;
+      els.lastMergeBanner.classList.remove("is-paused");
+      if (state.mergeBannerTimerJobId !== null && state.mergeBannerTimerJobId !== state.dismissedMergeJobId) {
+        scheduleMergeBannerHide(state.mergeBannerTimerJobId, Math.max(1200, state.mergeBannerRemainingMs));
+      }
+    });
+  }
+
   els.settingsBtn.addEventListener("click", () => openSettingsModal("youtube"));
 
   els.settingsPickMergeDirBtn.addEventListener("click", async () => {
@@ -3884,6 +4205,10 @@
 
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
+    if (els.uploadMenuPopover && !els.uploadMenuPopover.classList.contains("hidden")) {
+      closeUploadMenu();
+      return;
+    }
     const modals = ["deleteSourcesModal", "deleteModal", "metaModal", "partsModal", "settingsModal", "logDrawer"];
     for (const id of modals) {
       const node = document.getElementById(id);
@@ -3920,12 +4245,7 @@
 
   document.querySelectorAll(".tab").forEach((tab) => {
     tab.addEventListener("click", () => {
-      document.querySelectorAll(".tab").forEach((item) => item.classList.remove("active"));
-      tab.classList.add("active");
-      state.filter = tab.dataset.filter;
-      state.lastSelectedId = null;
-      state.sectionLimits.clear();
-      renderVideoList();
+      setCatalogFilter(tab.dataset.filter, true);
     });
   });
 
@@ -3937,15 +4257,6 @@
       state.sectionLimits.clear();
       renderVideoList();
     }, 130);
-  });
-
-  els.selectNewBtn.addEventListener("click", () => {
-    for (const v of sortedFilteredVideos()) {
-      if (v.status === "new" && isUploadable(v)) {
-        state.selected.add(v.id);
-      }
-    }
-    syncSelectionDom();
   });
 
   els.selectAllVisibleBtn.addEventListener("click", () => {
@@ -3966,11 +4277,13 @@
   els.clearSelectionBtn.addEventListener("click", clearSelection);
   els.dockClearBtn.addEventListener("click", clearSelection);
 
-  els.enqueueSelectedBtn.addEventListener("click", () => {
+  els.enqueueSelectedBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
     const ids = state.videos
       .filter((v) => state.selected.has(v.id) && isUploadable(v))
       .map((v) => v.id);
-    enqueueIds(ids);
+    if (!ids.length) return;
+    openUploadMenu(els.enqueueSelectedBtn, ids);
   });
 
   els.dockDeleteBtn.addEventListener("click", () => {
@@ -4160,15 +4473,10 @@
     }
   });
 
-  // Shift+click range selection & checkbox toggle in catalog
-  els.videoList.addEventListener("click", (e) => {
-    const cb = e.target.closest("[data-select-id]");
-    if (!cb || cb.disabled) return;
-    const id = Number(cb.dataset.selectId);
-    const checked = cb.checked;
+  // Shift+click range selection & checkbox/button toggle in catalog
+  function applySelectionToggle(id, nextChecked, useRange) {
     const visibleList = displayedVideos();
-
-    if (e.shiftKey && state.lastSelectedId !== null && state.lastSelectedId !== id) {
+    if (useRange && state.lastSelectedId !== null && state.lastSelectedId !== id) {
       const a = visibleList.findIndex((v) => v.id === state.lastSelectedId);
       const b = visibleList.findIndex((v) => v.id === id);
       if (a !== -1 && b !== -1) {
@@ -4176,22 +4484,209 @@
         for (let i = start; i <= end; i++) {
           const item = visibleList[i];
           if (isSelectable(item)) {
-            if (checked) state.selected.add(item.id);
+            if (nextChecked) state.selected.add(item.id);
             else state.selected.delete(item.id);
           }
         }
+      } else {
+        if (nextChecked) state.selected.add(id);
+        else state.selected.delete(id);
       }
     } else {
-      if (checked) state.selected.add(id);
+      if (nextChecked) state.selected.add(id);
       else state.selected.delete(id);
     }
-
     state.lastSelectedId = id;
     syncSelectionDom();
+  }
+
+  els.videoList.addEventListener("mousedown", (e) => {
+    state.lastShiftKey = Boolean(e.shiftKey);
+    if (e.shiftKey && e.target.closest("[data-select-btn], [data-select-id]")) {
+      e.preventDefault();
+    }
   });
+
+  els.videoList.addEventListener("click", (e) => {
+    if (state.marqueeSuppressClick) {
+      state.marqueeSuppressClick = false;
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    const selBtn = e.target.closest("[data-select-btn]");
+    if (selBtn && !selBtn.disabled) {
+      e.preventDefault();
+      const id = Number(selBtn.dataset.selectBtn);
+      const nextChecked = !state.selected.has(id);
+      applySelectionToggle(id, nextChecked, Boolean(e.shiftKey || state.lastShiftKey));
+      state.lastShiftKey = false;
+      return;
+    }
+    const cb = e.target.closest("[data-select-id]");
+    if (!cb || cb.disabled) return;
+    const id = Number(cb.dataset.selectId);
+    const checked = cb.checked;
+    applySelectionToggle(id, checked, Boolean(e.shiftKey || state.lastShiftKey));
+    state.lastShiftKey = false;
+  });
+
+  // Rubber-band marquee drag selection across catalog cards/rows
+  (() => {
+    let dragging = false;
+    let activated = false;
+    let startX = 0;
+    let startY = 0;
+    let currX = 0;
+    let currY = 0;
+    let additive = false;
+    let baseSelected = new Set();
+    let lastHitKey = "";
+    let autoScrollRaf = null;
+    const DRAG_THRESHOLD = 6;
+
+    function updateMarquee() {
+      const left = Math.min(startX, currX);
+      const top = Math.min(startY, currY);
+      const width = Math.abs(currX - startX);
+      const height = Math.abs(currY - startY);
+
+      const m = els.selectionMarquee;
+      if (m) {
+        m.style.left = `${left}px`;
+        m.style.top = `${top}px`;
+        m.style.width = `${width}px`;
+        m.style.height = `${height}px`;
+      }
+
+      const right = left + width;
+      const bottom = top + height;
+      const hitIds = [];
+      const nodes = els.videoList.querySelectorAll("[data-video-id]");
+      for (const node of nodes) {
+        const r = node.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        if (r.right >= left && r.left <= right && r.bottom >= top && r.top <= bottom) {
+          const vid = Number(node.dataset.videoId);
+          const v = state.videos.find((x) => x.id === vid);
+          if (v && isSelectable(v)) hitIds.push(vid);
+        }
+      }
+
+      const hitKey = hitIds.join(",");
+      if (hitKey === lastHitKey) return;
+      lastHitKey = hitKey;
+
+      state.selected = additive ? new Set(baseSelected) : new Set();
+      for (const vid of hitIds) {
+        state.selected.add(vid);
+      }
+      if (hitIds.length) {
+        state.lastSelectedId = hitIds[hitIds.length - 1];
+      }
+      syncSelectionDom();
+    }
+
+    function stopAutoScroll() {
+      if (autoScrollRaf !== null) {
+        cancelAnimationFrame(autoScrollRaf);
+        autoScrollRaf = null;
+      }
+    }
+
+    function stepAutoScroll() {
+      if (!activated) {
+        autoScrollRaf = null;
+        return;
+      }
+      const edge = 64;
+      let delta = 0;
+      if (currY < edge) delta = -Math.ceil((edge - currY) / 4);
+      else if (currY > window.innerHeight - edge) delta = Math.ceil((currY - (window.innerHeight - edge)) / 4);
+      if (delta !== 0) {
+        window.scrollBy(0, delta);
+        startY -= delta;
+        updateMarquee();
+      }
+      autoScrollRaf = requestAnimationFrame(stepAutoScroll);
+    }
+
+    function onMouseMove(e) {
+      if (!dragging) return;
+      currX = e.clientX;
+      currY = e.clientY;
+      if (!activated) {
+        if (Math.hypot(currX - startX, currY - startY) < DRAG_THRESHOLD) return;
+        activated = true;
+        document.body.classList.add("is-marquee-selecting");
+        els.selectionMarquee?.classList.remove("hidden");
+        closeUploadMenu();
+        autoScrollRaf = requestAnimationFrame(stepAutoScroll);
+      }
+      updateMarquee();
+    }
+
+    function onMouseUp() {
+      if (!dragging) return;
+      dragging = false;
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mouseup", onMouseUp);
+      stopAutoScroll();
+      if (activated) {
+        activated = false;
+        state.marqueeSuppressClick = true;
+        setTimeout(() => { state.marqueeSuppressClick = false; }, 0);
+        document.body.classList.remove("is-marquee-selecting");
+        els.selectionMarquee?.classList.add("hidden");
+      }
+    }
+
+    els.videoList.addEventListener("mousedown", (e) => {
+      if (e.button !== 0 || state.view !== "catalog") return;
+      if (e.target.closest("button, a, input, label, select, textarea, .video-thumb-btn, .compat-group-head, .load-more-sentinel")) {
+        return;
+      }
+      dragging = true;
+      activated = false;
+      startX = e.clientX;
+      startY = e.clientY;
+      currX = e.clientX;
+      currY = e.clientY;
+      additive = Boolean(e.shiftKey || e.ctrlKey || e.metaKey);
+      baseSelected = new Set(state.selected);
+      lastHitKey = "";
+      window.addEventListener("mousemove", onMouseMove);
+      window.addEventListener("mouseup", onMouseUp);
+    });
+  })();
 
   // Global delegated click actions
   document.addEventListener("click", async (e) => {
+    const uploadTargetBtn = e.target.closest("[data-upload-target]");
+    if (uploadTargetBtn) {
+      const target = uploadTargetBtn.dataset.uploadTarget;
+      const ids = [...state.uploadMenuIds];
+      closeUploadMenu();
+      await enqueueIds(ids, target);
+      return;
+    }
+
+    const uploadMenuBtn = e.target.closest("[data-upload-menu-id]");
+    if (uploadMenuBtn) {
+      e.stopPropagation();
+      openUploadMenu(uploadMenuBtn, [Number(uploadMenuBtn.dataset.uploadMenuId)]);
+      return;
+    }
+
+    if (
+      els.uploadMenuPopover &&
+      !els.uploadMenuPopover.classList.contains("hidden") &&
+      !e.target.closest("#uploadMenuPopover") &&
+      !e.target.closest("#enqueueSelectedBtn")
+    ) {
+      closeUploadMenu();
+    }
+
     // External links open in system browser when running in pywebview desktop window
     const extLink = e.target.closest("a[data-external-link]");
     if (extLink && state.desktopMode) {
@@ -4267,8 +4762,7 @@
 
     const dismissMergeBannerBtn = e.target.closest("[data-dismiss-merge-banner]");
     if (dismissMergeBannerBtn) {
-      state.dismissedMergeJobId = Number(dismissMergeBannerBtn.dataset.dismissMergeBanner);
-      if (els.lastMergeBanner) els.lastMergeBanner.classList.add("hidden");
+      dismissMergeBanner(Number(dismissMergeBannerBtn.dataset.dismissMergeBanner));
       return;
     }
 

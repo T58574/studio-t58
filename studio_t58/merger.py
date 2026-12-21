@@ -1212,7 +1212,7 @@ class MergeManager:
             )
             self.db.log_event(
                 "info",
-                f"Начата склейка ({effective_mode}): {final_path.name} ({len(clips)} ч.)",
+                f"Начата склейка ({effective_mode}): {final_path.name} (клипов: {len(clips)})",
             )
 
             if effective_mode == "copy":
@@ -1402,7 +1402,7 @@ class MergeManager:
             )
             self.db.log_event(
                 "success",
-                f"Склейка готова: {final_path.name} ({len(clips)} ч., {effective_mode})",
+                f"Склейка готова: {final_path.name} (клипов: {len(clips)}, {effective_mode})",
                 video_id=int(video_row["id"]),
             )
             with self._lock:

@@ -37,12 +37,12 @@
           <span id="headerMergeText" class="metric-value tabular">0%</span>
         </div>
 
-        <div class="metric-chip" data-i18n-title="speedTooltip" title="Combined upload speed across active streams">
+        <div class="metric-chip" data-i18n-title="speedTooltip" title="Total upload speed">
           <span class="metric-label" data-i18n="speedLabel">Speed</span>
           <span id="totalSpeed" class="metric-value tabular">0 MB/s</span>
         </div>
 
-        <div class="metric-chip" id="quotaChip" data-i18n-title="quotaTooltip" title="Default YouTube Data API v3 quota: 6 uploads/day, resets at midnight Pacific Time">
+        <div class="metric-chip" id="quotaChip" data-i18n-title="quotaTooltip" title="YouTube API daily quota: 6 uploads, resets midnight PT">
           <span class="metric-label" data-i18n="quotaLabel">Quota</span>
           <span id="quotaValue" class="metric-value tabular">0 / 6</span>
           <span id="quotaReset" class="metric-sub tabular"></span>
@@ -137,7 +137,7 @@
               class="input"
               type="text"
               data-i18n-placeholder="folderPlaceholder"
-              placeholder="Path to video folder, e.g. D:\Videos\Captures"
+              placeholder="Video folder path"
               autocomplete="off"
               spellcheck="false"
             />
@@ -171,12 +171,13 @@
         <section class="panel catalog-panel">
           <div class="catalog-toolbar">
             <div class="tabs" role="tablist">
-              <button class="tab active" data-filter="all" type="button"><span data-i18n="tabActive">Active</span> <span class="tab-count tabular" data-count="all">0</span></button>
-              <button class="tab" data-filter="new" type="button"><span data-i18n="tabNew">New</span> <span class="tab-count tabular" data-count="new">0</span></button>
+              <button class="tab active" data-filter="all" type="button"><span data-i18n="tabAll">All</span> <span class="tab-count tabular" data-count="all">0</span></button>
+              <button class="tab" data-filter="unmerged" type="button"><span data-i18n="tabUnmerged">Unmerged</span> <span class="tab-count tabular" data-count="unmerged">0</span></button>
               <button class="tab" data-filter="merged" type="button"><span data-i18n="tabMerged">Merged</span> <span class="tab-count tabular" data-count="merged">0</span></button>
-              <button class="tab" data-filter="working" type="button"><span data-i18n="tabWorking">In progress</span> <span class="tab-count tabular" data-count="working">0</span></button>
+              <button class="tab" data-filter="sources" type="button"><span data-i18n="tabSources">Used</span> <span class="tab-count tabular" data-count="sources">0</span></button>
+              <button class="tab hidden" data-filter="working" type="button"><span data-i18n="tabWorking">Active</span> <span class="tab-count tabular" data-count="working">0</span></button>
               <button class="tab" data-filter="uploaded" type="button"><span data-i18n="tabUploaded">Uploaded</span> <span class="tab-count tabular" data-count="uploaded">0</span></button>
-              <button class="tab" data-filter="error" type="button"><span data-i18n="tabErrors">Errors</span> <span class="tab-count tabular" data-count="error">0</span></button>
+              <button class="tab hidden" data-filter="error" type="button"><span data-i18n="tabErrors">Errors</span> <span class="tab-count tabular" data-count="error">0</span></button>
             </div>
 
             <div class="catalog-right-controls">
@@ -189,7 +190,7 @@
               </select>
 
               <div class="search-wrap">
-                <input id="searchInput" class="input input-sm" type="search" data-i18n-placeholder="searchPlaceholder" placeholder="Search by filename…" />
+                <input id="searchInput" class="input input-sm" type="search" data-i18n-placeholder="searchPlaceholder" placeholder="Search…" />
               </div>
 
               <div class="segmented layout-switch" role="group" aria-label="Catalog layout">
@@ -217,26 +218,31 @@
 
           <div class="selection-bar">
             <div class="selection-left">
-              <button id="selectNewBtn" class="btn btn-ghost btn-xs" type="button" data-i18n="selectAllNew">Select all new</button>
-              <button id="selectAllVisibleBtn" class="btn btn-ghost btn-xs" type="button" data-i18n="selectAllVisible">Select all</button>
-              <button id="clearSelectionBtn" class="btn btn-ghost btn-xs hidden" type="button" data-i18n="clearSelection">Clear selection</button>
-              <span id="selectionSummary" class="selection-summary tabular" data-i18n="shiftSelectHint">Shift+click selects a range</span>
+              <button id="selectAllVisibleBtn" class="btn btn-ghost btn-xs" type="button" data-i18n="selectAllVisible" data-i18n-title="selectAllTooltip" title="Shift+click or drag to select multiple">Select all</button>
+              <button id="clearSelectionBtn" class="btn btn-ghost btn-xs hidden" type="button" data-i18n="clearSelection">Clear</button>
+              <span id="selectionSummary" class="selection-summary tabular hidden"></span>
               <span id="activeGroupFilterChip" class="group-filter-chip hidden"></span>
             </div>
             <div class="selection-right">
               <span id="probeProgressPill" class="probe-pill hidden tabular"></span>
-              <button id="groupByCompatBtn" class="btn btn-ghost btn-xs group-toggle-btn" type="button" data-i18n-title="groupByCompatHint" title="Group videos that can be merged without re-encoding">
+              <button id="autoSelectMergeBtn" class="btn btn-amber btn-xs auto-pick-btn" type="button" data-i18n-title="autoPickHint" title="Pick oldest compatible unmerged clips up to 12h and load into Merge">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 2l2.4 7.2H22l-6 4.4 2.3 7.2-6.3-4.6-6.3 4.6 2.3-7.2-6-4.4h7.6z"></path>
+                </svg>
+                <span data-i18n="autoPickLabel">Auto-pick</span>
+              </button>
+              <button id="groupByCompatBtn" class="btn btn-ghost btn-xs group-toggle-btn" type="button" data-i18n-title="groupByCompatHint" title="Group compatible clips for lossless copy">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
                   <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
                   <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
                   <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
                 </svg>
-                <span data-i18n="groupByCompatLabel">Lossless groups</span>
+                <span data-i18n="groupByCompatLabel">Groups</span>
               </button>
-              <label class="checkbox-inline compact-toggle" data-i18n-title="onlyUnuploadedHint" title="Show only unuploaded videos in the main list (uploaded videos stay in the Uploaded tab)">
+              <label class="checkbox-inline compact-toggle" data-i18n-title="onlyUnuploadedHint" title="Hide uploaded videos from the main list">
                 <input id="hideCompletedCheckbox" class="ui-check" type="checkbox" checked />
-                <span data-i18n="onlyUnuploadedLabel">Unuploaded only</span>
+                <span data-i18n="onlyUnuploadedLabel">Unuploaded</span>
               </label>
             </div>
           </div>
@@ -300,21 +306,21 @@
 
           <div id="mergeTimelineList" class="merge-timeline-list">
             <div class="empty-state compact-empty">
-              <p class="empty-title" data-i18n="mergeDrawerEmptyTitle">Pick clips from the catalog</p>
-              <p class="empty-sub" data-i18n="mergeDrawerEmptySub">Click «+ Merge» on any video card, select multiple videos, or add external files above.</p>
+              <p class="empty-title" data-i18n="mergeDrawerEmptyTitle">No clips added</p>
+              <p class="empty-sub" data-i18n="mergeDrawerEmptySub">Click «+ Merge» or «Auto-pick»</p>
             </div>
           </div>
 
           <div class="merge-drawer-form">
             <div class="field">
               <label for="mergeFilenameInput" data-i18n="mergeFilenameLabel">Output filename</label>
-              <input id="mergeFilenameInput" class="input input-sm" type="text" data-i18n-placeholder="mergeFilenamePlaceholder" placeholder="e.g. Session_2026-12-15_Full" />
+              <input id="mergeFilenameInput" class="input input-sm" type="text" data-i18n-placeholder="mergeFilenamePlaceholder" placeholder="Filename without extension" />
             </div>
 
             <div class="field">
               <label for="mergeOutputDirInput" data-i18n="mergeOutputDirLabel">Output folder</label>
               <div class="inline-picker">
-                <input id="mergeOutputDirInput" class="input input-sm" type="text" data-i18n-placeholder="mergeOutputDirPlaceholder" placeholder="Choose where to save merged video" spellcheck="false" />
+                <input id="mergeOutputDirInput" class="input input-sm" type="text" data-i18n-placeholder="mergeOutputDirPlaceholder" placeholder="Output folder" spellcheck="false" />
                 <button id="pickMergeDirBtn" class="btn btn-secondary btn-sm" type="button" data-i18n="chooseFolderShort">Folder</button>
               </div>
             </div>
@@ -322,12 +328,12 @@
             <div class="field">
               <label for="mergeModeSelect" data-i18n="mergeModeLabel">Render engine</label>
               <select id="mergeModeSelect" class="input input-sm">
-                <option value="auto" data-i18n="modeAuto">Auto (Lossless copy if compatible)</option>
-                <option value="copy" data-i18n="modeCopy">Lossless Copy (no re-encode)</option>
-                <option value="av1_amf" data-i18n="modeAv1Amf">GPU · AMD AV1 (RX 7800 XT)</option>
-                <option value="hevc_amf" data-i18n="modeHevcAmf">GPU · AMD HEVC (H.265)</option>
-                <option value="h264_amf" data-i18n="modeH264Amf">GPU · AMD H.264</option>
-                <option value="libx264" data-i18n="modeCpu">CPU · H.264 (libx264)</option>
+                <option value="auto" data-i18n="modeAuto">Auto · copy if compatible</option>
+                <option value="copy" data-i18n="modeCopy">Copy · no re-encode</option>
+                <option value="av1_amf" data-i18n="modeAv1Amf">AMD AV1 · GPU</option>
+                <option value="hevc_amf" data-i18n="modeHevcAmf">AMD HEVC · GPU</option>
+                <option value="h264_amf" data-i18n="modeH264Amf">AMD H.264 · GPU</option>
+                <option value="libx264" data-i18n="modeCpu">CPU · H.264</option>
               </select>
             </div>
 
@@ -341,11 +347,11 @@
               </div>
 
               <div class="field" id="mergeQualityField">
-                <label for="mergeQualitySelect" data-i18n="mergeQualityLabel">GPU Quality (QVBR)</label>
+                <label for="mergeQualitySelect" data-i18n="mergeQualityLabel">GPU quality</label>
                 <select id="mergeQualitySelect" class="input input-sm">
-                  <option value="high" data-i18n="qualHigh">High (archival detail)</option>
-                  <option value="balanced" selected data-i18n="qualBalanced">Balanced (recommended)</option>
-                  <option value="compact" data-i18n="qualCompact">Compact (faster upload)</option>
+                  <option value="high" data-i18n="qualHigh">High</option>
+                  <option value="balanced" selected data-i18n="qualBalanced">Balanced</option>
+                  <option value="compact" data-i18n="qualCompact">Compact</option>
                 </select>
               </div>
             </div>
@@ -353,7 +359,7 @@
             <div class="merge-drawer-checks">
               <label class="checkbox-inline compact-toggle">
                 <input id="mergeChaptersCheckbox" class="ui-check" type="checkbox" checked />
-                <span data-i18n="mergeChaptersLabel">Add timestamps (chapters) to file &amp; YouTube description</span>
+                <span data-i18n="mergeChaptersLabel">Add chapters to file &amp; description</span>
               </label>
             </div>
           </div>
@@ -604,7 +610,7 @@
       <div class="selection-dock-actions">
         <button id="sendToMergeBtn" class="btn btn-secondary btn-sm hidden" type="button" data-i18n="sendToMerge">Merge selected</button>
         <button id="dockDeleteBtn" class="btn btn-danger btn-sm" type="button" disabled data-i18n="deleteSelected">Delete selected</button>
-        <button id="enqueueSelectedBtn" class="btn btn-primary btn-sm" type="button" disabled data-i18n="uploadSelected">Start upload</button>
+        <button id="enqueueSelectedBtn" class="btn btn-primary btn-sm" type="button" disabled data-i18n="uploadSelected">Upload</button>
         <button id="dockClearBtn" class="icon-close" type="button" data-i18n-title="clearSelection" title="Clear selection">&times;</button>
       </div>
     </div>
@@ -684,7 +690,7 @@
             <div class="field">
               <label for="privacySelect" data-i18n="privacyLabel">Visibility for new uploads</label>
               <select id="privacySelect" class="input">
-                <option value="private" data-i18n="privacyPrivate">Private (personal archive)</option>
+                <option value="private" data-i18n="privacyPrivate">Private</option>
                 <option value="unlisted" data-i18n="privacyUnlisted">Unlisted</option>
                 <option value="public" data-i18n="privacyPublic">Public</option>
               </select>
@@ -694,11 +700,11 @@
             <div class="field">
               <label for="chunkSelect" data-i18n="chunkLabel">Chunk size</label>
               <select id="chunkSelect" class="input">
-                <option value="16" data-i18n="chunk16">16 MB (saves progress more frequently)</option>
-                <option value="32" data-i18n="chunk32">32 MB (recommended for 1–5h videos)</option>
-                <option value="64" data-i18n="chunk64">64 MB (maximum throughput on fast links)</option>
+                <option value="16" data-i18n="chunk16">16 MB</option>
+                <option value="32" data-i18n="chunk32">32 MB · recommended</option>
+                <option value="64" data-i18n="chunk64">64 MB</option>
               </select>
-              <p class="field-hint" data-i18n="chunkHint">Upload session and byte offset are saved after each chunk so restarts never lose progress.</p>
+              <p class="field-hint" data-i18n="chunkHint">Progress is saved after each chunk so restarts never lose it.</p>
             </div>
 
             <div class="field">
@@ -715,7 +721,7 @@
           <!-- Tab 2: Merge & FFmpeg -->
           <div class="settings-pane hidden" data-settings-pane="merge">
             <div class="field">
-              <label for="ffmpegPathInput" data-i18n="ffmpegPathLabel">FFmpeg path (optional)</label>
+              <label for="ffmpegPathInput" data-i18n="ffmpegPathLabel">FFmpeg path</label>
               <div class="inline-picker">
                 <input id="ffmpegPathInput" class="input" type="text" data-i18n-placeholder="ffmpegPathPlaceholder" placeholder="Auto-detect from PATH or winget" spellcheck="false" />
                 <button id="settingsRefreshFfmpegBtn" class="btn btn-secondary btn-sm" type="button" data-i18n="refreshFfmpegShort">Check</button>
@@ -740,11 +746,11 @@
                 </select>
               </div>
               <div class="field">
-                <label for="settingsMergeQualitySelect" data-i18n="mergeQualityLabel">Default GPU Quality</label>
+                <label for="settingsMergeQualitySelect" data-i18n="mergeQualityLabel">GPU quality</label>
                 <select id="settingsMergeQualitySelect" class="input">
-                  <option value="high" data-i18n="qualHigh">High (archival detail)</option>
-                  <option value="balanced" data-i18n="qualBalanced">Balanced (recommended)</option>
-                  <option value="compact" data-i18n="qualCompact">Compact (faster upload)</option>
+                  <option value="high" data-i18n="qualHigh">High</option>
+                  <option value="balanced" data-i18n="qualBalanced">Balanced</option>
+                  <option value="compact" data-i18n="qualCompact">Compact</option>
                 </select>
               </div>
             </div>
@@ -752,19 +758,19 @@
             <div class="field">
               <label for="settingsMergeModeSelect" data-i18n="mergeModeLabel">Default render engine</label>
               <select id="settingsMergeModeSelect" class="input">
-                <option value="auto" data-i18n="modeAuto">Auto (Lossless copy if compatible)</option>
-                <option value="copy" data-i18n="modeCopy">Lossless Copy (no re-encode)</option>
-                <option value="av1_amf" data-i18n="modeAv1Amf">GPU · AMD AV1 (RX 7800 XT)</option>
-                <option value="hevc_amf" data-i18n="modeHevcAmf">GPU · AMD HEVC (H.265)</option>
-                <option value="h264_amf" data-i18n="modeH264Amf">GPU · AMD H.264</option>
-                <option value="libx264" data-i18n="modeCpu">CPU · H.264 (libx264)</option>
+                <option value="auto" data-i18n="modeAuto">Auto · copy if compatible</option>
+                <option value="copy" data-i18n="modeCopy">Copy · no re-encode</option>
+                <option value="av1_amf" data-i18n="modeAv1Amf">AMD AV1 · GPU</option>
+                <option value="hevc_amf" data-i18n="modeHevcAmf">AMD HEVC · GPU</option>
+                <option value="h264_amf" data-i18n="modeH264Amf">AMD H.264 · GPU</option>
+                <option value="libx264" data-i18n="modeCpu">CPU · H.264</option>
               </select>
             </div>
 
             <div class="settings-checks">
               <label class="checkbox-inline">
                 <input id="settingsMergeChaptersCheck" class="ui-check" type="checkbox" checked />
-                <span data-i18n="mergeChaptersLabel">Add timestamps (chapters) to file &amp; YouTube description</span>
+                <span data-i18n="mergeChaptersLabel">Add chapters to file &amp; description</span>
               </label>
             </div>
           </div>
@@ -938,6 +944,8 @@
     </div>
   </div>
 
+  <div id="uploadMenuPopover" class="upload-menu-popover hidden" role="menu" aria-label="Upload destination"></div>
+  <div id="selectionMarquee" class="selection-marquee hidden" aria-hidden="true"></div>
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <script src="/static/app.js"></script>

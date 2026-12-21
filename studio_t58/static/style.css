@@ -818,12 +818,48 @@ select.input {
 }
 
 .merge-result-banner {
-  padding: 12px 16px;
+  position: relative;
+  overflow: hidden;
+  padding: 11px 16px 13px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+}
+
+.merge-result-timer {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: 100%;
+  background: currentColor;
+  opacity: 0.38;
+  transform-origin: left center;
+  animation: mergeBannerShrink var(--banner-hide-ms, 7000ms) linear forwards;
+  pointer-events: none;
+}
+
+.merge-result-banner.is-done .merge-result-timer {
+  color: var(--ok);
+}
+
+.merge-result-banner.is-error .merge-result-timer {
+  color: #ef4444;
+}
+
+.merge-result-banner.is-cancelled .merge-result-timer {
+  color: var(--amber);
+}
+
+.merge-result-banner.is-paused .merge-result-timer {
+  animation-play-state: paused;
+}
+
+@keyframes mergeBannerShrink {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
 }
 
 .merge-result-banner.is-done {
@@ -1340,6 +1376,148 @@ select.input {
   z-index: 3;
 }
 
+.auto-pick-btn {
+  gap: 5px;
+}
+
+.thumb-select-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 9px 0 6px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(8, 9, 13, 0.88);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 120ms var(--ease-out);
+}
+
+.thumb-select-btn:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.42);
+  background: rgba(20, 22, 30, 0.94);
+}
+
+.thumb-select-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.thumb-select-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.thumb-select-btn.is-checked {
+  border-color: var(--amber-border);
+  background: rgba(34, 25, 13, 0.94);
+  color: var(--amber-text);
+}
+
+.thumb-select-btn .card-checkbox {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+.thumb-select-btn .card-checkbox::after {
+  width: 8px;
+  height: 8px;
+}
+
+.btn-caret {
+  font-size: 10px;
+  opacity: 0.72;
+  margin-left: 1px;
+}
+
+body.is-marquee-selecting,
+body.is-marquee-selecting * {
+  user-select: none !important;
+  cursor: crosshair !important;
+}
+
+.selection-marquee {
+  position: fixed;
+  z-index: 45;
+  pointer-events: none;
+  border-radius: 6px;
+  border: 1.5px solid rgba(230, 169, 76, 0.85);
+  background: rgba(230, 169, 76, 0.14);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+
+.upload-menu-popover {
+  position: fixed;
+  z-index: 70;
+  min-width: 184px;
+  padding: 5px;
+  border-radius: var(--radius-sm);
+  background: #181a22;
+  border: 1px solid var(--border-mid);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.upload-menu-title {
+  padding: 4px 8px 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.upload-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.upload-menu-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.upload-menu-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.upload-menu-icon.is-youtube {
+  color: #ff4e45;
+}
+
+.upload-menu-label {
+  flex: 1;
+}
+
+.upload-menu-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
 .thumb-check-hit {
   display: inline-flex;
   align-items: center;
@@ -1737,10 +1915,10 @@ select.input {
 
 .video-row {
   display: grid;
-  grid-template-columns: 28px 84px minmax(200px, 1fr) 88px 128px 312px;
+  grid-template-columns: 28px 84px minmax(200px, 1fr) 84px 120px 288px;
   align-items: center;
-  gap: 12px;
-  padding: 9px 16px;
+  gap: 11px;
+  padding: 8px 16px;
   border-bottom: 1px solid var(--border-subtle);
   contain: layout style;
   transition: background-color 120ms ease;
