@@ -99,11 +99,13 @@
     <section id="activeMergeSection" class="panel active-panel hidden">
       <div class="panel-head">
         <div class="panel-title-wrap">
-          <h2 data-i18n="activeMergeTitle">Active render</h2>
+          <h2 data-i18n="activeMergeTitle">Merging</h2>
           <span id="activeMergeModeBadge" class="count-pill tabular">COPY</span>
+          <span id="activeMergeQueuedBadge" class="count-pill tabular hidden"></span>
         </div>
         <div class="panel-actions">
-          <button id="cancelMergeBtn" class="btn btn-danger btn-sm" type="button" data-i18n="cancelRender">Cancel render</button>
+          <button id="cancelAllMergesBtn" class="btn btn-ghost btn-sm hidden" type="button" data-i18n="cancelAllMerges">Cancel queue</button>
+          <button id="cancelMergeBtn" class="btn btn-danger btn-sm" type="button" data-i18n="cancelRender">Cancel</button>
         </div>
       </div>
       <div id="activeMergeCard" class="active-card"></div>
@@ -169,6 +171,23 @@
 
       <div id="catalogWorkspace" class="catalog-workspace">
         <section class="panel catalog-panel">
+          <div class="catalog-mode-bar">
+            <div class="segmented catalog-mode-switch" role="tablist" aria-label="Catalog mode">
+              <button class="seg-btn seg-wide active" data-catalog-mode="plan" type="button" role="tab" aria-selected="true">
+                <span data-i18n="modePlanTab">12h batches</span>
+                <span id="planBatchCountPill" class="mode-count-pill tabular">0</span>
+              </button>
+              <button class="seg-btn seg-wide" data-catalog-mode="files" type="button" role="tab" aria-selected="false">
+                <span data-i18n="modeFilesTab">All files</span>
+                <span id="filesCountPill" class="mode-count-pill tabular">0</span>
+              </button>
+            </div>
+            <div class="catalog-mode-hint" id="catalogModeHint" data-i18n="modePlanHint">Packs unmerged clips into YouTube-ready batches up to 12 hours</div>
+          </div>
+
+          <div id="planViewContainer" class="plan-view"></div>
+
+          <div id="filesToolbarWrap" class="hidden">
           <div class="catalog-toolbar">
             <div class="tabs" role="tablist">
               <button class="tab active" data-filter="all" type="button"><span data-i18n="tabAll">All</span> <span class="tab-count tabular" data-count="all">0</span></button>
@@ -266,6 +285,7 @@
               <p class="empty-sub" data-i18n="emptyInitialSub">STUDIO-T58 will check your local database and show what is already on YouTube and what is ready to upload.</p>
             </div>
           </div>
+          </div>
         </section>
 
         <!-- Embedded Right-Side Merge Panel (replaces separate Merge tab) -->
@@ -360,6 +380,10 @@
               <label class="checkbox-inline compact-toggle">
                 <input id="mergeChaptersCheckbox" class="ui-check" type="checkbox" checked />
                 <span data-i18n="mergeChaptersLabel">Add chapters to file &amp; description</span>
+              </label>
+              <label class="checkbox-inline compact-toggle">
+                <input id="mergeAutoUploadCheckbox" class="ui-check" type="checkbox" checked />
+                <span data-i18n="mergeAutoUploadLabel">Upload to YouTube after merge</span>
               </label>
             </div>
           </div>

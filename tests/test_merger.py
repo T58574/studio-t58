@@ -409,3 +409,208 @@ def test_get_merged_into_map_tracks_existing_and_uploaded_outputs(tmp_path):
     m3 = db.get_merged_into_map([r1["id"], r2["id"]])
     assert set(m3.keys()) == {r1["id"], r2["id"]}
     assert m3[r2["id"]]["output_video_id"] == out_row["id"]
+
+
+def test_merge_queue_runs_sequentially_and_triggers_auto_upload(tmp_path, monkeypatch):
+    import time
+    import studio_t58.merger as merger_mod
+    from studio_t58.config import ConfigStore
+    from studio_t58.merger import FFmpegCapabilities, MergeManager
+
+    db = Database(tmp_path / "queue.db")
+    cfg = ConfigStore(tmp_path / "cfg.json")
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+
+    files = []
+    rows = []
+    for i in range(4):
+        f = tmp_path / f"clip_{i}.mp4"
+        f.write_bytes(b"v" * 2048)
+        files.append(f)
+        rows.append(db.upsert_scanned_file(str(f), f.name, f"Clip {i}", 2048, 100.0 + i))
+
+    def fake_probe(path, ffprobe_bin):
+        st = path.stat()
+        return {
+            "duration_sec": 600.0,
+            "width": 2560,
+            "height": 1440,
+            "fps": 60.0,
+            "video_codec": "hevc",
+            "pix_fmt": "yuv420p",
+            "has_audio": True,
+            "audio_codec": "aac",
+            "audio_sample_rate": 48000,
+            "audio_channels": 2,
+            "size": st.st_size,
+            "probed_size": st.st_size,
+            "probed_mtime": st.st_mtime,
+        }
+
+    class FakeProc:
+        def __init__(self, out_path):
+            self.stdout = iter(["out_time_us=300000000\n", "progress=end\n"])
+            self.stderr = iter([])
+            self._out_path = Path(out_path)
+            self._rc = 0
+
+        def wait(self):
+            time.sleep(0.08)
+            self._out_path.write_bytes(b"m" * 4096)
+            return self._rc
+
+        def poll(self):
+            return self._rc
+
+        def terminate(self):
+            pass
+
+    def fake_popen(cmd, **kwargs):
+        return FakeProc(cmd[-1])
+
+    monkeypatch.setattr(merger_mod, "probe_video", fake_probe)
+    monkeypatch.setattr(merger_mod.subprocess, "Popen", fake_popen)
+
+    uploaded_events = []
+    mm = MergeManager(
+        db=db,
+        config_store=cfg,
+        app_root=tmp_path,
+        on_merge_complete=lambda vid, privacy: uploaded_events.append((vid, privacy)),
+    )
+    mm._caps = FFmpegCapabilities(
+        available=True, ffmpeg_bin="ffmpeg", ffprobe_bin="ffprobe", has_libx264=True
+    )
+    try:
+        j1 = mm.start_merge(
+            items=[{"video_id": rows[0]["id"]}, {"video_id": rows[1]["id"]}],
+            output_dir=str(out_dir),
+            output_name="pack_1",
+            mode="copy",
+            container="mkv",
+            auto_upload=True,
+            privacy_status="unlisted",
+            queue_if_busy=True,
+        )
+        j2 = mm.start_merge(
+            items=[{"video_id": rows[2]["id"]}, {"video_id": rows[3]["id"]}],
+            output_dir=str(out_dir),
+            output_name="pack_2",
+            mode="copy",
+            container="mkv",
+            auto_upload=True,
+            privacy_status="private",
+            queue_if_busy=True,
+        )
+        assert j1["id"] != j2["id"]
+        assert mm.live_state()["is_rendering"] is True
+        assert mm.live_state()["queued_count"] == 1
+
+        deadline = time.time() + 5.0
+        while time.time() < deadline:
+            if len(uploaded_events) == 2 and not mm.live_state()["is_rendering"]:
+                break
+            time.sleep(0.03)
+
+        assert mm.live_state()["is_rendering"] is False
+        assert mm.live_state()["queued_count"] == 0
+        assert len(uploaded_events) == 2
+        assert [p for _, p in uploaded_events] == ["unlisted", "private"]
+        assert db.get_merge_job(j1["id"])["status"] == MERGE_STATUS_DONE
+        assert db.get_merge_job(j2["id"])["status"] == MERGE_STATUS_DONE
+    finally:
+        mm.shutdown()
+
+
+def test_merge_queue_cancel_all(tmp_path, monkeypatch):
+    import time
+    import studio_t58.merger as merger_mod
+    from studio_t58.config import ConfigStore
+    from studio_t58.merger import FFmpegCapabilities, MergeManager
+
+    db = Database(tmp_path / "cancel_q.db")
+    cfg = ConfigStore(tmp_path / "cfg.json")
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+
+    rows = []
+    for i in range(4):
+        f = tmp_path / f"c_{i}.mp4"
+        f.write_bytes(b"v" * 2048)
+        rows.append(db.upsert_scanned_file(str(f), f.name, f"C {i}", 2048, 200.0 + i))
+
+    monkeypatch.setattr(
+        merger_mod,
+        "probe_video",
+        lambda path, _: {
+            "duration_sec": 300.0,
+            "width": 1920,
+            "height": 1080,
+            "fps": 60.0,
+            "video_codec": "h264",
+            "pix_fmt": "yuv420p",
+            "has_audio": True,
+            "audio_codec": "aac",
+            "audio_sample_rate": 48000,
+            "audio_channels": 2,
+            "size": path.stat().st_size,
+            "probed_size": path.stat().st_size,
+            "probed_mtime": path.stat().st_mtime,
+        },
+    )
+
+    class BlockingProc:
+        def __init__(self):
+            self._stop = False
+            self.stderr = iter([])
+            self.stdout = self._gen()
+
+        def _gen(self):
+            while not self._stop:
+                yield "out_time_us=1000000\n"
+                yield "progress=continue\n"
+                time.sleep(0.05)
+
+        def wait(self):
+            return 1
+
+        def poll(self):
+            return 1 if self._stop else None
+
+        def terminate(self):
+            self._stop = True
+
+    monkeypatch.setattr(merger_mod.subprocess, "Popen", lambda *a, **k: BlockingProc())
+
+    mm = MergeManager(db=db, config_store=cfg, app_root=tmp_path)
+    mm._caps = FFmpegCapabilities(
+        available=True, ffmpeg_bin="ffmpeg", ffprobe_bin="ffprobe", has_libx264=True
+    )
+    try:
+        j1 = mm.start_merge(
+            items=[{"video_id": rows[0]["id"]}, {"video_id": rows[1]["id"]}],
+            output_dir=str(out_dir),
+            output_name="b1",
+            mode="copy",
+            queue_if_busy=True,
+        )
+        j2 = mm.start_merge(
+            items=[{"video_id": rows[2]["id"]}, {"video_id": rows[3]["id"]}],
+            output_dir=str(out_dir),
+            output_name="b2",
+            mode="copy",
+            queue_if_busy=True,
+        )
+        assert mm.live_state()["queued_count"] == 1
+        assert mm.cancel_active(clear_queue=True) is True
+
+        deadline = time.time() + 3.0
+        while time.time() < deadline and mm.live_state()["is_rendering"]:
+            time.sleep(0.02)
+
+        assert mm.live_state()["queued_count"] == 0
+        assert db.get_merge_job(j2["id"])["status"] == "cancelled"
+        assert db.get_merge_job(j1["id"])["status"] == "cancelled"
+    finally:
+        mm.shutdown()

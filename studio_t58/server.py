@@ -127,6 +127,13 @@ class MergeStartRequest(BaseModel):
     quality: str = "balanced"
     add_chapters: bool = True
     auto_hide_sources: bool = True
+    auto_upload: bool = False
+    privacy_status: str | None = None
+    queue_if_busy: bool = False
+
+
+class MergeBatchStartRequest(BaseModel):
+    batches: list[MergeStartRequest] = Field(default_factory=list)
 
 
 class CoverExportRequest(BaseModel):
@@ -221,8 +228,28 @@ def create_app(
     app_db = db or Database(app_paths.db_file)
     app_auth = auth or YouTubeAuth(app_paths.client_secrets, app_paths.token_file)
     app_manager = manager or UploadManager(app_db, app_config, app_auth)
+    def _handle_merge_complete(video_id: int, privacy_status: str | None) -> None:
+        try:
+            enqueued = app_manager.enqueue([video_id], privacy_status=privacy_status)
+            if enqueued:
+                app_db.log_event(
+                    "info",
+                    "Склейка автоматически добавлена в очередь YouTube",
+                    video_id=video_id,
+                )
+        except Exception as exc:
+            logger.exception("Auto-upload enqueue failed for merged video %s", video_id)
+            app_db.log_event(
+                "error",
+                f"Не удалось поставить склейку в очередь YouTube: {exc}",
+                video_id=video_id,
+            )
+
     app_merger = merger or MergeManager(
-        app_db, app_config, app_root=app_paths.root
+        app_db,
+        app_config,
+        app_root=app_paths.root,
+        on_merge_complete=_handle_merge_complete,
     )
     app_kp = kinopoisk or KinopoiskClient(app_paths.cache_dir)
     app_thumbs = ThumbnailCache(
@@ -727,14 +754,48 @@ def create_app(
                 quality=req.quality,
                 add_chapters=req.add_chapters,
                 auto_hide_sources=req.auto_hide_sources,
+                auto_upload=req.auto_upload,
+                privacy_status=req.privacy_status,
+                queue_if_busy=req.queue_if_busy,
             )
             return job
         except (FileNotFoundError, ValueError, RuntimeError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    @app.post("/api/merge/batch-start")
+    async def post_merge_batch_start(req: MergeBatchStartRequest) -> dict[str, Any]:
+        if not req.batches:
+            raise HTTPException(status_code=400, detail="Нет пакетов для запуска.")
+        started: list[dict[str, Any]] = []
+        errors: list[str] = []
+        for idx, batch in enumerate(req.batches, start=1):
+            items_payload = [item.model_dump() for item in batch.items]
+            try:
+                job = await asyncio.to_thread(
+                    app_merger.start_merge,
+                    items=items_payload,
+                    output_dir=batch.output_dir,
+                    output_name=batch.output_name,
+                    title=batch.title,
+                    mode=batch.mode,
+                    container=batch.container,
+                    quality=batch.quality,
+                    add_chapters=batch.add_chapters,
+                    auto_hide_sources=batch.auto_hide_sources,
+                    auto_upload=batch.auto_upload,
+                    privacy_status=batch.privacy_status,
+                    queue_if_busy=True,
+                )
+                started.append(job)
+            except (FileNotFoundError, ValueError, RuntimeError) as exc:
+                errors.append(f"Пакет {idx}: {exc}")
+        if not started and errors:
+            raise HTTPException(status_code=400, detail="; ".join(errors))
+        return {"started": started, "errors": errors}
+
     @app.post("/api/merge/cancel")
-    async def post_merge_cancel() -> dict[str, Any]:
-        cancelled = app_merger.cancel_active()
+    async def post_merge_cancel(clear_queue: bool = False) -> dict[str, Any]:
+        cancelled = app_merger.cancel_active(clear_queue=clear_queue)
         return {"cancelled": cancelled}
 
     @app.get("/api/merge/jobs")

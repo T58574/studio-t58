@@ -34,7 +34,47 @@
       freedOnDisk: "Freed:",
       activeMergeTitle: "Merging",
       cancelRender: "Cancel",
+      cancelAllMerges: "Cancel queue",
       cancellingRender: "Cancelling…",
+      modePlanTab: "12h batches",
+      modeFilesTab: "All files",
+      modePlanHint: "Packs unmerged clips into YouTube-ready batches up to 12 hours",
+      modeFilesHint: "Browse, select, and manage individual recordings",
+      mergeQueuedPill: (n) => `+${n} queued`,
+      planSummary: (clips, dur, size, batches) =>
+        `${formatClipsCount(clips, "en")} · ${dur} · ${size} → ${batches} ${batches === 1 ? "batch" : "batches"}`,
+      planQuotaOk: (rem, needed) => `Daily quota left: ${rem} (enough for all ${needed})`,
+      planQuotaPartial: (rem, needed) => `Daily quota left: ${rem} (fits ${rem} of ${needed} today)`,
+      planQuotaNone: "Daily quota used up — uploads will wait until reset",
+      planQuotaSignedOut: "YouTube not signed in — batches will be merged locally",
+      planAutoUploadLabel: "Upload to YouTube after merge",
+      planStartAllBtn: (n) => `Merge & upload all (${n})`,
+      planStartAllMergeOnlyBtn: (n) => `Merge all (${n})`,
+      planResetExcludedBtn: (n) => `Restore removed (${n})`,
+      planBatchTitle: (i) => `Batch ${i}`,
+      planBatchMeta: (clips, dur, size) => `${formatClipsCount(clips, "en")} · ${dur} of 12h · ${size}`,
+      planBatchFast: "No re-encode",
+      planBatchReencode: "Re-encode",
+      planBatchMkvOnly: "MKV container",
+      planBatchEditBtn: "Customize",
+      planBatchStartBtn: "Merge & upload",
+      planBatchStartMergeBtn: "Merge",
+      planBatchRemoveClip: "Remove from batch",
+      planBatchQueuedBtn: "Queued",
+      planBatchRunningBtn: "Merging…",
+      planSinglesTitle: "Not packed",
+      planSinglesHint: "Single recordings or different formats that can be uploaded as-is",
+      planUploadSingleBtn: "Upload",
+      planEmptyTitle: "Nothing to pack yet",
+      planEmptySub: "No unmerged recordings available for 12-hour batches.",
+      planOpenFilesBtn: "Show all files",
+      planProbingHint: "Reading durations in background — plan updates automatically.",
+      planActiveNotice: (queued) =>
+        queued > 0
+          ? `Merge running (+${queued} in queue). Watch progress at the top.`
+          : "Merge running. Watch progress at the top.",
+      toastBatchStarted: (n) => (n === 1 ? "Batch started" : `Batches queued: ${n}`),
+      mergeAutoUploadLabel: "Upload to YouTube after merge",
       activeUploads: "Uploads",
       pauseAll: "Pause all",
       resumeQueue: "Resume queue",
@@ -81,7 +121,7 @@
       groupAlreadyMergedLabel: "Used in merges",
       groupAlreadyMergedHint: "Already included in a merge",
       groupDeleteMergedSourcesBtn: (n) => `Recycle Bin · ${n}`,
-      mergedSourceBadge: "Used ✓",
+      mergedSourceBadge: "Used",
       mergedSourceTooltip: (name) => `In ${name} — click to inspect`,
       mergeBannerDoneTitle: (name) => `Merge ready: ${name}`,
       mergeBannerDoneSub: (n, mode, dur, size) => `${formatClipsCount(n, "en")} · ${mode} · ${dur} · ${size}`,
@@ -94,7 +134,7 @@
       groupFilterActiveTooltip: "Clear group filter",
       soloBadge: "Unique",
       noAudio: "No audio",
-      copyMatchBadge: "Copy ✓",
+      copyMatchBadge: "No re-encode",
       copyMismatchBadge: "Re-encode",
       copyMismatchTooltip: (reason) => `Needs re-encode: ${reason}`,
       toastGroupAddedToMerge: (n) => `Added to Merge: ${n}`,
@@ -386,7 +426,50 @@
       freedOnDisk: "Освобождено:",
       activeMergeTitle: "Склейка",
       cancelRender: "Отмена",
+      cancelAllMerges: "Отменить очередь",
       cancellingRender: "Отмена…",
+      modePlanTab: "Пакеты до 12ч",
+      modeFilesTab: "Все файлы",
+      modePlanHint: "Собирает несклеенные записи в готовые пакеты до 12 часов",
+      modeFilesHint: "Просмотр и ручная работа с отдельными файлами",
+      mergeQueuedPill: (n) => `в очереди: ${n}`,
+      planSummary: (clips, dur, size, batches) =>
+        `${formatClipsCount(clips, "ru")} · ${dur} · ${size} → ${batches} ${pluralRu(batches, "пакет", "пакета", "пакетов")}`,
+      planQuotaOk: (rem, needed) => `Квота на сегодня: ${rem} (хватит на все ${needed})`,
+      planQuotaPartial: (rem, needed) => `Квота на сегодня: ${rem} (сегодня уйдёт ${rem} из ${needed})`,
+      planQuotaNone: "Дневная квота кончилась — загрузка подождёт сброса",
+      planQuotaSignedOut: "YouTube не подключён — пакеты сохранятся на диск",
+      planAutoUploadLabel: "Сразу выгружать на YouTube",
+      planStartAllBtn: (n) => `Склеить и выгрузить все (${n})`,
+      planStartAllMergeOnlyBtn: (n) => `Склеить все (${n})`,
+      planResetExcludedBtn: (n) => `Вернуть убранные (${n})`,
+      planBatchTitle: (i) => `Пакет ${i}`,
+      planBatchMeta: (clips, dur, size) => `${formatClipsCount(clips, "ru")} · ${dur} из 12ч · ${size}`,
+      planBatchFast: "Без перекодировки",
+      planBatchReencode: "Перекодировка",
+      planBatchMkvOnly: "Формат MKV",
+      planBatchEditBtn: "Изменить",
+      planBatchStartBtn: "Склеить и выгрузить",
+      planBatchStartMergeBtn: "Склеить",
+      planBatchRemoveClip: "Убрать из пакета",
+      planBatchQueuedBtn: "В очереди",
+      planBatchRunningBtn: "Склеивается…",
+      planSinglesTitle: "Не вошли в пакеты",
+      planSinglesHint: "Одиночные файлы или другой формат — можно выгрузить отдельно",
+      planUploadSingleBtn: "Выгрузить",
+      planEmptyTitle: "Нечего упаковывать",
+      planEmptySub: "Нет несклеенных записей для сборки пакетов до 12 часов.",
+      planOpenFilesBtn: "Показать все файлы",
+      planProbingHint: "Читаю длительность файлов — план обновится сам.",
+      planActiveNotice: (queued) =>
+        queued > 0
+          ? `Идёт склейка (ещё в очереди: ${queued}). Прогресс сверху.`
+          : "Идёт склейка. Прогресс сверху.",
+      toastBatchStarted: (n) =>
+        n === 1
+          ? "Пакет запущен"
+          : `Запущено ${n} ${pluralRu(n, "пакет", "пакета", "пакетов")}`,
+      mergeAutoUploadLabel: "Сразу выгрузить на YouTube после склейки",
       activeUploads: "Загрузки",
       pauseAll: "Пауза всех",
       resumeQueue: "Продолжить",
@@ -433,8 +516,8 @@
       groupAlreadyMergedLabel: "Склеено",
       groupAlreadyMergedHint: "Уже использованы в склейке",
       groupDeleteMergedSourcesBtn: (n) => `В Корзину · ${n}`,
-      mergedSourceBadge: "Склеено ✓",
-      mergedSourceTooltip: (name) => `В склейке ${name}`,
+      mergedSourceBadge: "В склейке",
+      mergedSourceTooltip: (name) => `Уже в файле ${name}`,
       mergeBannerDoneTitle: (name) => `Склейка готова: ${name}`,
       mergeBannerDoneSub: (n, mode, dur, size) => `${formatClipsCount(n, "ru")} · ${mode} · ${dur} · ${size}`,
       mergeBannerErrorTitle: (name) => `Ошибка склейки: ${name}`,
@@ -446,8 +529,8 @@
       groupFilterActiveTooltip: "Сбросить фильтр группы",
       soloBadge: "1 шт.",
       noAudio: "Без звука",
-      copyMatchBadge: "Copy ✓",
-      copyMismatchBadge: "Рендер",
+      copyMatchBadge: "Без перекодировки",
+      copyMismatchBadge: "Перекодировка",
       copyMismatchTooltip: (reason) => `Нужна перекодировка: ${reason}`,
       toastGroupAddedToMerge: (n) => `Добавлено в склейку: ${n}`,
       groupVideoCount: (n) => `${n} шт.`,
@@ -615,9 +698,9 @@
       statusRecording: "Записывается",
       statusNew: "Новое",
       statusQueued: "В очереди",
-      statusUploading: (pct) => `Загружается ${pct}%`,
+      statusUploading: (pct) => `Загрузка ${pct}%`,
       statusPaused: (pct) => (pct > 0 ? `Пауза ${pct}%` : "Пауза"),
-      statusUploaded: "Загружено",
+      statusUploaded: "На YouTube",
       statusError: "Ошибка",
       etaLeft: (dur) => `осталось ${dur}`,
       etaCalc: "расчёт…",
@@ -760,6 +843,11 @@
     langPromptShown: false,
     desktopMode: false,
     view: "catalog",
+    catalogMode: localStorage.getItem("studio_t58_catalog_mode") || "plan",
+    planAutoUpload: localStorage.getItem("studio_t58_plan_auto_upload") !== "0",
+    planExcludedIds: new Set(),
+    planLastRenderKey: "",
+    planCachedBatches: [],
     layout: localStorage.getItem("studio_t58_layout") || "grid",
     sort: localStorage.getItem("studio_t58_sort") || "date_desc",
     groupByCompat: localStorage.getItem("studio_t58_group_compat") === "1",
@@ -836,8 +924,10 @@
     resumeQuotaBtn: document.getElementById("resumeQuotaBtn"),
     activeMergeSection: document.getElementById("activeMergeSection"),
     activeMergeModeBadge: document.getElementById("activeMergeModeBadge"),
+    activeMergeQueuedBadge: document.getElementById("activeMergeQueuedBadge"),
     activeMergeCard: document.getElementById("activeMergeCard"),
     cancelMergeBtn: document.getElementById("cancelMergeBtn"),
+    cancelAllMergesBtn: document.getElementById("cancelAllMergesBtn"),
     lastMergeBanner: document.getElementById("lastMergeBanner"),
     activeSection: document.getElementById("activeSection"),
     activeCountBadge: document.getElementById("activeCountBadge"),
@@ -847,6 +937,11 @@
     catalogView: document.getElementById("catalogView"),
     studioView: document.getElementById("studioView"),
     catalogWorkspace: document.getElementById("catalogWorkspace"),
+    catalogModeHint: document.getElementById("catalogModeHint"),
+    planBatchCountPill: document.getElementById("planBatchCountPill"),
+    filesCountPill: document.getElementById("filesCountPill"),
+    planViewContainer: document.getElementById("planViewContainer"),
+    filesToolbarWrap: document.getElementById("filesToolbarWrap"),
     folderInput: document.getElementById("folderInput"),
     recursiveCheckbox: document.getElementById("recursiveCheckbox"),
     pickFolderBtn: document.getElementById("pickFolderBtn"),
@@ -902,6 +997,7 @@
     mergeQualityField: document.getElementById("mergeQualityField"),
     mergeQualitySelect: document.getElementById("mergeQualitySelect"),
     mergeChaptersCheckbox: document.getElementById("mergeChaptersCheckbox"),
+    mergeAutoUploadCheckbox: document.getElementById("mergeAutoUploadCheckbox"),
     mergeSummaryMetrics: document.getElementById("mergeSummaryMetrics"),
     startMergeBtn: document.getElementById("startMergeBtn"),
 
@@ -1017,6 +1113,7 @@
     applyStaticTranslations();
     if (state.snapshot) applySnapshot(state.snapshot);
     renderVideoList();
+    renderPlanView(true);
     renderMergeDrawer();
     if (state.activePartsVideoId) renderPartsModal(state.activePartsVideoId);
     bridgeListeners.lang.forEach((fn) => {
@@ -1313,6 +1410,9 @@
     renderProbeProgress(snap.merge?.probe || null);
     renderWorkloadBanner();
     renderEvents(snap.events || []);
+    if (state.catalogMode === "plan") {
+      renderPlanView(false);
+    }
 
     const currActive = live.active_count ?? 0;
     const currUploaded = stats.counts?.uploaded ?? 0;
@@ -1386,8 +1486,17 @@
     els.headerMergeText.textContent = `${pct.toFixed(0)}%`;
 
     const isCopy = String(active.effective_mode || "copy").toLowerCase() === "copy";
-    const modeLabel = String(active.effective_mode || "copy").toUpperCase();
+    const modeLabel = isCopy ? t("planBatchFast") : String(active.effective_mode || "copy").toUpperCase();
     els.activeMergeModeBadge.textContent = modeLabel;
+    const queuedCount = Number(mergeLive?.queued_count || 0);
+    if (els.activeMergeQueuedBadge) {
+      els.activeMergeQueuedBadge.textContent = queuedCount > 0 ? t("mergeQueuedPill", queuedCount) : "";
+      els.activeMergeQueuedBadge.classList.toggle("hidden", queuedCount === 0);
+    }
+    if (els.cancelAllMergesBtn) {
+      els.cancelAllMergesBtn.classList.toggle("hidden", queuedCount === 0);
+      els.cancelAllMergesBtn.disabled = Boolean(active.cancelling);
+    }
     els.cancelMergeBtn.disabled = Boolean(active.cancelling);
     els.cancelMergeBtn.textContent = active.cancelling ? t("cancellingRender") : t("cancelRender");
 
@@ -1756,8 +1865,7 @@
       const matchInfo = refMedia && !inMerge ? compareMediaForCopy(v.media_info || null, refMedia, state.mergeContainer) : null;
 
       node.classList.toggle("in-merge", !isTable && inMerge);
-      node.classList.toggle("is-copy-match", matchInfo?.status === "match");
-      node.classList.toggle("is-copy-mismatch", matchInfo?.status === "mismatch");
+      node.classList.remove("is-copy-match", "is-copy-mismatch");
 
       const pillSlot = node.querySelector("[data-copy-pill-slot]");
       if (pillSlot) {
@@ -2478,17 +2586,12 @@
     const cardClasses = ["video-card"];
     if (checked) cardClasses.push("is-selected");
     if (inMerge) cardClasses.push("in-merge");
-    if (grp?.isMulti) cardClasses.push("has-compat-group");
     if (alreadyMerged) cardClasses.push("is-merged-source");
-    if (matchInfo?.status === "match") cardClasses.push("is-copy-match");
-    if (matchInfo?.status === "mismatch") cardClasses.push("is-copy-mismatch");
 
-    const techSpecs = formatTechSpecs(mi, true);
     const techTip = formatTechTooltip(v);
-    const compatChip = renderCompatChipHtml(grp, state.groupFilterKey === grpKey);
     const mergedSourcePill = renderMergedSourcePillHtml(v);
-    const copyPill = renderCopyMatchPillHtml(matchInfo, inMerge);
-    const showTechRow = Boolean(compatChip || mergedSourcePill || copyPill || techSpecs);
+    const inMergePill = inMerge ? `<span class="in-merge-pill">${escapeHtml(t("inMergeShort"))}</span>` : "";
+    const showTechRow = Boolean(mergedSourcePill || inMergePill);
 
     const metaBits = [formatDate(v.mtime)];
     if (v.rel_path && v.rel_path !== v.filename) {
@@ -2499,7 +2602,7 @@
     const canEdit = canOpen && v.status !== "uploaded" && v.status !== "uploading" && v.status !== "queued";
 
     return `
-      <article class="${cardClasses.join(" ")}" data-video-id="${v.id}"${compatStyleAttr(grp?.palette)}>
+      <article class="${cardClasses.join(" ")}" data-video-id="${v.id}">
         <div class="video-thumb-wrap">
           <button
             class="video-thumb-btn${canOpen ? " has-thumb" : ""}"
@@ -2580,17 +2683,15 @@
 
         <div class="video-card-body">
           <div class="video-card-title" title="${escapeHtml(v.path)}">${escapeHtml(v.filename)}</div>
-          <div class="video-card-meta tabular">
+          <div class="video-card-meta tabular" title="${escapeHtml(techTip)}">
             <span class="video-card-size">${escapeHtml(formatBytes(v.size))}</span>
             <span>${escapeHtml(metaBits.filter(Boolean).join(" · "))}</span>
           </div>
           ${
             showTechRow
               ? `<div class="video-tech-row tabular">
-                  ${compatChip}
                   ${mergedSourcePill}
-                  <span data-copy-pill-slot>${copyPill}</span>
-                  ${techSpecs ? `<span class="video-tech-specs" title="${escapeHtml(techTip)}">${escapeHtml(techSpecs)}</span>` : ""}
+                  ${inMergePill}
                 </div>`
               : ""
           }
@@ -2620,16 +2721,12 @@
 
     const rowClasses = ["video-row"];
     if (checked) rowClasses.push("is-selected");
-    if (grp?.isMulti) rowClasses.push("has-compat-group");
     if (alreadyMerged) rowClasses.push("is-merged-source");
-    if (matchInfo?.status === "match") rowClasses.push("is-copy-match");
-    if (matchInfo?.status === "mismatch") rowClasses.push("is-copy-mismatch");
 
     const techSpecs = formatTechSpecs(mi, false);
     const techTip = formatTechTooltip(v);
-    const compatChip = renderCompatChipHtml(grp, state.groupFilterKey === grpKey);
     const mergedSourcePill = renderMergedSourcePillHtml(v);
-    const copyPill = renderCopyMatchPillHtml(matchInfo, inMerge);
+    const inMergePill = inMerge ? `<span class="in-merge-pill">${escapeHtml(t("inMergeShort"))}</span>` : "";
 
     const subParts = [];
     if (techSpecs) subParts.push(techSpecs);
@@ -2647,7 +2744,7 @@
       : "";
 
     return `
-      <div class="${rowClasses.join(" ")}" data-video-id="${v.id}"${compatStyleAttr(grp?.palette)}>
+      <div class="${rowClasses.join(" ")}" data-video-id="${v.id}">
         <div>
           <input
             class="row-checkbox"
@@ -2680,9 +2777,8 @@
             ${mergeBadge}
           </div>
           <div class="video-sub tabular">
-            ${compatChip}
             ${mergedSourcePill}
-            <span data-copy-pill-slot>${copyPill}</span>
+            ${inMergePill}
             <span class="video-sub-text" title="${escapeHtml(techTip || subParts.filter(Boolean).join(" · "))}">${escapeHtml(subParts.filter(Boolean).join(" · "))}</span>
           </div>
           ${v.error ? `<div class="video-error">${escapeHtml(v.error)}</div>` : ""}
@@ -2773,21 +2869,26 @@
     let bestIsCopy = false;
     let bestMp4Ok = true;
 
-    // 1. Prefer the oldest compatible lossless group that yields >= 2 clips within 12h
+    // 1. Prefer the fullest compatible lossless batch within 12h (Best-Fit Decreasing)
     for (const v of candidates) {
       const gKey = compatCtx.videoKeyById.get(v.id);
       if (!gKey || seenGroups.has(gKey)) continue;
       seenGroups.add(gKey);
       const grp = compatCtx.groupsByKey.get(gKey);
       if (!grp || !grp.isMulti) continue;
-      const groupItems = candidates.filter((x) => compatCtx.videoKeyById.get(x.id) === gKey);
-      const batch = pickUnder12hBatch(groupItems, MAX_YT_MERGE_SEC);
-      const durSum = batch.reduce((acc, x) => acc + Number(x.duration_sec || 0), 0);
-      if (batch.length >= 2 && durSum <= MAX_YT_MERGE_SEC) {
-        bestBatch = batch;
-        bestIsCopy = true;
-        bestMp4Ok = grp.mp4CopyOk;
-        break;
+      const groupItems = candidates.filter((x) => compatCtx.videoKeyById.get(x.id) === gKey && Number(x.duration_sec || 0) > 0);
+      const bins = packBestFitDecreasing(groupItems, MAX_YT_MERGE_SEC).filter((b) => b.items.length >= 2);
+      if (!bins.length) continue;
+      bins.sort((a, b) => b.totalDur - a.totalDur);
+      const candidateBatch = [...bins[0].items].sort((a, b) => (a.mtime || 0) - (b.mtime || 0));
+      const candidateDur = candidateBatch.reduce((acc, x) => acc + Number(x.duration_sec || 0), 0);
+      if (candidateBatch.length >= 2 && candidateDur <= MAX_YT_MERGE_SEC) {
+        const bestDur = bestBatch.reduce((acc, x) => acc + Number(x.duration_sec || 0), 0);
+        if (!bestIsCopy || candidateDur > bestDur) {
+          bestBatch = candidateBatch;
+          bestIsCopy = true;
+          bestMp4Ok = grp.mp4CopyOk;
+        }
       }
     }
 
@@ -3083,9 +3184,464 @@
     els.activeGroupFilterChip.classList.remove("hidden");
   }
 
+  // --- 12h BATCH PLAN (Option A: zero mental math) ---
+
+  function formatCompactDurForFile(sec) {
+    const s = Math.max(0, Math.round(Number(sec || 0)));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    if (h > 0) return `${h}h${String(m).padStart(2, "0")}m`;
+    return `${Math.max(1, m)}m`;
+  }
+
+  function formatIsoDateShort(mtime) {
+    const d = mtime ? new Date(Number(mtime) * 1000) : new Date();
+    const y = d.getFullYear();
+    const mo = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${mo}-${day}`;
+  }
+
+  function getPlanEligibleVideos() {
+    return state.videos.filter(
+      (v) =>
+        !v.hidden &&
+        v.exists_on_disk &&
+        !v.local_deleted &&
+        !v.is_recording &&
+        !isMergedOutput(v) &&
+        !isAlreadyMergedSource(v) &&
+        v.status !== "uploaded" &&
+        v.status !== "uploading" &&
+        v.status !== "queued"
+    );
+  }
+
+  function packBestFitDecreasing(items, limitSec = MAX_YT_MERGE_SEC) {
+    const sorted = [...items].sort((a, b) => Number(b.duration_sec || 0) - Number(a.duration_sec || 0));
+    const bins = [];
+    for (const v of sorted) {
+      const dur = Math.max(0, Number(v.duration_sec || 0));
+      if (dur > limitSec) {
+        bins.push({ items: [v], totalDur: dur });
+        continue;
+      }
+      let bestIdx = -1;
+      let bestSum = -1;
+      for (let i = 0; i < bins.length; i++) {
+        if (bins[i].totalDur + dur <= limitSec && bins[i].totalDur > bestSum) {
+          bestSum = bins[i].totalDur;
+          bestIdx = i;
+        }
+      }
+      if (bestIdx !== -1) {
+        bins[bestIdx].items.push(v);
+        bins[bestIdx].totalDur += dur;
+      } else {
+        bins.push({ items: [v], totalDur: dur });
+      }
+    }
+    return bins;
+  }
+
+  function compute12hPlan() {
+    const allEligible = getPlanEligibleVideos();
+    const activeEligible = allEligible.filter((v) => !state.planExcludedIds.has(v.id));
+    const excludedCount = allEligible.length - activeEligible.length;
+
+    const compatCtx = buildCompatContext(activeEligible);
+    const buckets = new Map();
+    const noDuration = [];
+
+    for (const v of activeEligible) {
+      const dur = Number(v.duration_sec || 0);
+      if (dur <= 0) {
+        noDuration.push(v);
+        continue;
+      }
+      const key = compatCtx.videoKeyById.get(v.id) || `__unknown_${v.id}`;
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push(v);
+    }
+
+    const batches = [];
+    const singles = [...noDuration];
+
+    for (const [compatKey, groupItems] of buckets.entries()) {
+      const grp = compatCtx.groupsByKey.get(compatKey) || null;
+      const isKnownCopy = Boolean(grp && !compatKey.startsWith("__unknown_"));
+      const mp4Ok = grp ? Boolean(grp.mp4CopyOk) : true;
+      const bins = packBestFitDecreasing(groupItems, MAX_YT_MERGE_SEC);
+      for (const bin of bins) {
+        if (bin.items.length >= 2) {
+          const ordered = [...bin.items].sort((a, b) => (a.mtime || 0) - (b.mtime || 0));
+          const totalDur = ordered.reduce((acc, x) => acc + Number(x.duration_sec || 0), 0);
+          const totalSize = ordered.reduce((acc, x) => acc + Number(x.size || 0), 0);
+          const firstDate = formatIsoDateShort(ordered[0].mtime);
+          const idList = ordered.map((x) => x.id).join("_");
+          batches.push({
+            key: `b_${idList}`,
+            items: ordered,
+            totalDur,
+            totalSize,
+            canCopy: isKnownCopy,
+            container: mp4Ok ? state.mergeContainer : "mkv",
+            mp4Ok,
+            firstDate,
+          });
+        } else {
+          singles.push(bin.items[0]);
+        }
+      }
+    }
+
+    // Show fullest batches first so the user gets max duration per YouTube upload immediately
+    batches.sort((a, b) => b.totalDur - a.totalDur || a.firstDate.localeCompare(b.firstDate));
+    batches.forEach((b, idx) => {
+      b.index = idx + 1;
+      b.outputName = `${b.firstDate}_pack${b.index}_${b.items.length}clips_${formatCompactDurForFile(b.totalDur)}`;
+      b.title = `${b.firstDate} · ${formatClipsCount(b.items.length, state.lang)} (${formatDuration(b.totalDur)})`;
+    });
+
+    singles.sort((a, b) => (a.mtime || 0) - (b.mtime || 0));
+
+    return {
+      batches,
+      singles,
+      excludedCount,
+      totalClips: batches.reduce((acc, b) => acc + b.items.length, 0),
+      totalDur: batches.reduce((acc, b) => acc + b.totalDur, 0),
+      totalSize: batches.reduce((acc, b) => acc + b.totalSize, 0),
+      pendingProbeCount: noDuration.length,
+    };
+  }
+
+  function updateCatalogModeUI() {
+    const isPlan = state.catalogMode === "plan";
+    document.querySelectorAll("[data-catalog-mode]").forEach((btn) => {
+      const active = btn.dataset.catalogMode === state.catalogMode;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    if (els.planViewContainer) els.planViewContainer.classList.toggle("hidden", !isPlan);
+    if (els.filesToolbarWrap) els.filesToolbarWrap.classList.toggle("hidden", isPlan);
+    if (els.catalogModeHint) {
+      els.catalogModeHint.textContent = isPlan ? t("modePlanHint") : t("modeFilesHint");
+    }
+    if (isPlan && els.selectionDock) {
+      els.selectionDock.classList.add("hidden");
+    }
+  }
+
+  function setCatalogMode(mode, persist = true) {
+    const next = mode === "files" ? "files" : "plan";
+    state.catalogMode = next;
+    if (persist) localStorage.setItem("studio_t58_catalog_mode", next);
+    if (next === "plan" && state.mergeDrawerOpen) {
+      setMergeDrawerOpen(false);
+    }
+    updateCatalogModeUI();
+    if (next === "plan") {
+      renderPlanView(true);
+    } else {
+      updateSelectionBar();
+      renderVideoList();
+    }
+  }
+
+  function buildBatchStartPayload(batch, autoUpload) {
+    const cfg = state.snapshot?.config || {};
+    const outDir = (els.mergeOutputDirInput?.value || cfg.merge_output_dir || cfg.watch_folder || "").trim();
+    return {
+      items: batch.items.map((v) => ({
+        video_id: v.id,
+        path: v.path,
+        chapter_title: v.filename.replace(/\.[^.]+$/, ""),
+      })),
+      output_dir: outDir,
+      output_name: batch.outputName,
+      title: batch.title,
+      mode: batch.canCopy ? "auto" : (cfg.merge_mode || "auto"),
+      container: batch.mp4Ok ? (cfg.merge_container || state.mergeContainer || "mkv") : "mkv",
+      quality: cfg.merge_quality || els.mergeQualitySelect?.value || "balanced",
+      add_chapters: cfg.merge_chapters !== false,
+      auto_hide_sources: true,
+      auto_upload: Boolean(autoUpload),
+      privacy_status: cfg.privacy_status || null,
+      queue_if_busy: true,
+    };
+  }
+
+  function renderPlanView(force = false) {
+    if (!els.planViewContainer) return;
+    const plan = compute12hPlan();
+    state.planCachedBatches = plan.batches;
+
+    if (els.planBatchCountPill) {
+      els.planBatchCountPill.textContent = String(plan.batches.length);
+    }
+    if (els.filesCountPill) {
+      const visibleCount = state.videos.filter((v) => isVisibleInCatalog(v)).length;
+      els.filesCountPill.textContent = String(visibleCount);
+    }
+    if (state.catalogMode !== "plan") return;
+
+    const authOk = Boolean(state.snapshot?.auth?.authenticated);
+    const ffmpegOk = Boolean(state.snapshot?.merge?.ffmpeg?.available);
+    const isRendering = Boolean(state.snapshot?.merge?.is_rendering);
+    const queuedCount = Number(state.snapshot?.merge?.queued_count || 0);
+    const quota = state.snapshot?.quota || {};
+    const quotaRemaining = Math.max(0, Number(quota.remaining ?? (Number(quota.limit || 6) - Number(quota.used || 0))));
+    const probeRunning = Boolean(state.snapshot?.merge?.probe?.running);
+
+    const renderKey = JSON.stringify({
+      lang: state.lang,
+      authOk,
+      ffmpegOk,
+      isRendering,
+      queuedCount,
+      quotaRemaining,
+      probeRunning,
+      autoUpload: state.planAutoUpload,
+      excluded: plan.excludedCount,
+      pendingProbe: plan.pendingProbeCount,
+      batches: plan.batches.map((b) => [b.key, b.totalDur, b.canCopy, b.mp4Ok]),
+      singles: plan.singles.map((s) => [s.id, s.duration_sec, s.size]),
+    });
+    if (!force && state.planLastRenderKey === renderKey) return;
+    state.planLastRenderKey = renderKey;
+
+    if (!plan.batches.length && !plan.singles.length) {
+      const emptyTitle = state.videos.length ? t("planEmptyTitle") : t("emptyInitialTitle");
+      const emptySub = state.videos.length ? t("planEmptySub") : t("emptyInitialSub");
+      els.planViewContainer.innerHTML = `
+        <div class="empty-state plan-empty">
+          <p class="empty-title">${escapeHtml(emptyTitle)}</p>
+          <p class="empty-sub">${escapeHtml(emptySub)}</p>
+          <div class="plan-empty-actions">
+            ${plan.excludedCount > 0 ? `<button class="btn btn-secondary btn-sm" type="button" data-plan-reset-excluded>${escapeHtml(t("planResetExcludedBtn", plan.excludedCount))}</button>` : ""}
+            <button class="btn btn-secondary btn-sm" type="button" data-plan-open-files>${escapeHtml(t("planOpenFilesBtn"))}</button>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    const willUpload = authOk && state.planAutoUpload;
+    let quotaLine = "";
+    let quotaTone = "";
+    if (!authOk) {
+      quotaLine = t("planQuotaSignedOut");
+      quotaTone = "muted";
+    } else if (plan.batches.length > 0) {
+      if (quotaRemaining <= 0) {
+        quotaLine = t("planQuotaNone");
+        quotaTone = "warn";
+      } else if (quotaRemaining >= plan.batches.length) {
+        quotaLine = t("planQuotaOk", quotaRemaining, plan.batches.length);
+        quotaTone = "neutral";
+      } else {
+        quotaLine = t("planQuotaPartial", quotaRemaining, plan.batches.length);
+        quotaTone = "warn";
+      }
+    }
+
+    const startAllLabel = willUpload
+      ? t("planStartAllBtn", plan.batches.length)
+      : t("planStartAllMergeOnlyBtn", plan.batches.length);
+
+    const summaryHtml = plan.batches.length > 0 ? `
+      <div class="plan-summary-bar">
+        <div class="plan-summary-info">
+          <div class="plan-summary-main tabular">${escapeHtml(t("planSummary", plan.totalClips, formatDuration(plan.totalDur), formatBytes(plan.totalSize), plan.batches.length))}</div>
+          <div class="plan-summary-sub">
+            ${quotaLine ? `<span class="plan-quota-note ${quotaTone}">${escapeHtml(quotaLine)}</span>` : ""}
+            ${plan.pendingProbeCount > 0 ? `<span class="plan-quota-note muted">${escapeHtml(t("planProbingHint"))}</span>` : ""}
+            ${isRendering ? `<span class="plan-quota-note muted">${escapeHtml(t("planActiveNotice", queuedCount))}</span>` : ""}
+          </div>
+        </div>
+        <div class="plan-summary-actions">
+          ${authOk ? `
+            <label class="checkbox-inline compact-toggle">
+              <input type="checkbox" class="ui-check" data-plan-auto-upload ${state.planAutoUpload ? "checked" : ""} />
+              <span>${escapeHtml(t("planAutoUploadLabel"))}</span>
+            </label>
+          ` : ""}
+          ${plan.excludedCount > 0 ? `<button class="btn btn-ghost btn-sm" type="button" data-plan-reset-excluded>${escapeHtml(t("planResetExcludedBtn", plan.excludedCount))}</button>` : ""}
+          <button class="btn btn-primary btn-sm" type="button" data-plan-start-all ${!ffmpegOk ? "disabled" : ""}>${escapeHtml(startAllLabel)}</button>
+        </div>
+      </div>
+    ` : (plan.excludedCount > 0 ? `
+      <div class="plan-summary-bar">
+        <div class="plan-summary-info">
+          <div class="plan-summary-sub">
+            <span class="plan-quota-note muted">${escapeHtml(t("planEmptySub"))}</span>
+          </div>
+        </div>
+        <div class="plan-summary-actions">
+          <button class="btn btn-secondary btn-sm" type="button" data-plan-reset-excluded>${escapeHtml(t("planResetExcludedBtn", plan.excludedCount))}</button>
+        </div>
+      </div>
+    ` : "");
+
+    const batchesHtml = plan.batches.map((batch) => {
+      const fillPct =
+        batch.totalDur >= MAX_YT_MERGE_SEC
+          ? 100
+          : Math.min(99, Math.round((batch.totalDur / MAX_YT_MERGE_SEC) * 100));
+      const modePill = batch.canCopy
+        ? `<span class="plan-mode-tag">${escapeHtml(t("planBatchFast"))}</span>`
+        : `<span class="plan-mode-tag is-warn">${escapeHtml(t("planBatchReencode"))}</span>`;
+      const containerTag = !batch.mp4Ok
+        ? `<span class="plan-mode-tag">${escapeHtml(t("planBatchMkvOnly"))}</span>`
+        : "";
+      const startBtnText = willUpload ? t("planBatchStartBtn") : t("planBatchStartMergeBtn");
+      const clipsHtml = batch.items.map((v) => `
+        <div class="plan-clip-row">
+          <button class="plan-clip-thumb" type="button" data-open-id="${v.id}" title="${escapeHtml(t("openInPlayer"))}">
+            <img loading="lazy" alt="" src="${thumbUrlFor(v)}" onerror="this.style.visibility='hidden'" />
+            <span class="plan-clip-dur tabular">${escapeHtml(formatDurationBadge(v.duration_sec))}</span>
+          </button>
+          <div class="plan-clip-meta">
+            <div class="plan-clip-name" title="${escapeHtml(v.path)}">${escapeHtml(v.filename)}</div>
+            <div class="plan-clip-sub tabular">${escapeHtml(formatBytes(v.size))} · ${escapeHtml(formatDate(v.mtime))}</div>
+          </div>
+          <button class="plan-clip-remove" type="button" data-plan-exclude="${v.id}" title="${escapeHtml(t("planBatchRemoveClip"))}" aria-label="${escapeHtml(t("planBatchRemoveClip"))}">&times;</button>
+        </div>
+      `).join("");
+
+      return `
+        <section class="plan-batch-card" data-plan-batch-idx="${batch.index - 1}">
+          <div class="plan-batch-head">
+            <div class="plan-batch-title-group">
+              <div class="plan-batch-title-row">
+                <h3 class="plan-batch-title">${escapeHtml(t("planBatchTitle", batch.index))}</h3>
+                <span class="plan-batch-meta tabular">${escapeHtml(t("planBatchMeta", batch.items.length, formatDuration(batch.totalDur), formatBytes(batch.totalSize)))}</span>
+                ${modePill}
+                ${containerTag}
+              </div>
+              <div class="plan-fill-row">
+                <div class="plan-fill-track">
+                  <div class="plan-fill-bar" style="width: ${fillPct}%"></div>
+                </div>
+                <span class="plan-fill-pct tabular">${fillPct}%</span>
+              </div>
+            </div>
+            <div class="plan-batch-actions">
+              <button class="btn btn-secondary btn-sm" type="button" data-plan-edit="${batch.index - 1}">${escapeHtml(t("planBatchEditBtn"))}</button>
+              <button class="btn btn-primary btn-sm" type="button" data-plan-start-one="${batch.index - 1}" ${!ffmpegOk ? "disabled" : ""}>${escapeHtml(startBtnText)}</button>
+            </div>
+          </div>
+          <div class="plan-clips-grid">
+            ${clipsHtml}
+          </div>
+        </section>
+      `;
+    }).join("");
+
+    const singlesHtml = plan.singles.length > 0 ? `
+      <section class="plan-singles-section">
+        <div class="plan-singles-head">
+          <h4>${escapeHtml(t("planSinglesTitle"))} <span class="count-pill tabular">${plan.singles.length}</span></h4>
+          <span class="plan-singles-hint">${escapeHtml(t("planSinglesHint"))}</span>
+        </div>
+        <div class="plan-clips-grid">
+          ${plan.singles.map((v) => `
+            <div class="plan-clip-row is-single">
+              <button class="plan-clip-thumb" type="button" data-open-id="${v.id}" title="${escapeHtml(t("openInPlayer"))}">
+                <img loading="lazy" alt="" src="${thumbUrlFor(v)}" onerror="this.style.visibility='hidden'" />
+                ${v.duration_sec ? `<span class="plan-clip-dur tabular">${escapeHtml(formatDurationBadge(v.duration_sec))}</span>` : ""}
+              </button>
+              <div class="plan-clip-meta">
+                <div class="plan-clip-name" title="${escapeHtml(v.path)}">${escapeHtml(v.filename)}</div>
+                <div class="plan-clip-sub tabular">${escapeHtml(formatBytes(v.size))} · ${escapeHtml(formatDate(v.mtime))}</div>
+              </div>
+              <button class="btn btn-secondary btn-xs" type="button" data-upload-menu-id="${v.id}">${escapeHtml(t("planUploadSingleBtn"))}</button>
+            </div>
+          `).join("")}
+        </div>
+      </section>
+    ` : "";
+
+    els.planViewContainer.innerHTML = `${summaryHtml}<div class="plan-batches-list">${batchesHtml}</div>${singlesHtml}`;
+  }
+
+  function openPlanBatchInDrawer(batchIdx) {
+    const batch = state.planCachedBatches[batchIdx];
+    if (!batch) return;
+    state.mergeTimeline = batch.items.map((video) => ({
+      key: video.path,
+      video_id: video.id ?? null,
+      path: video.path,
+      filename: video.filename,
+      size: video.size || 0,
+      mtime: video.mtime || 0,
+      chapter_title: video.filename.replace(/\.[^.]+$/, ""),
+      probed: video.media_info || null,
+    }));
+    state.mergeProbeResult = null;
+    els.mergeFilenameInput.value = batch.outputName;
+    if (!batch.mp4Ok && state.mergeContainer === "mp4") {
+      setMergeContainerUI("mkv", false);
+    }
+    if (els.mergeAutoUploadCheckbox) {
+      els.mergeAutoUploadCheckbox.checked = state.planAutoUpload;
+    }
+    setCatalogMode("files", false);
+    setMergeDrawerOpen(true);
+    scheduleMergeProbe();
+  }
+
+  async function startSinglePlanBatch(batchIdx, btn) {
+    const batch = state.planCachedBatches[batchIdx];
+    if (!batch) return;
+    if (btn) btn.disabled = true;
+    const authOk = Boolean(state.snapshot?.auth?.authenticated);
+    const autoUpload = authOk && state.planAutoUpload;
+    try {
+      const payload = buildBatchStartPayload(batch, autoUpload);
+      const job = await api("/api/merge/start", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      toast(t("toastMergeStarted", job.output_filename));
+      applySnapshot(await api("/api/state"));
+      renderPlanView(true);
+    } catch (err) {
+      toast(err.message, true);
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function startAllPlanBatches(btn) {
+    if (!state.planCachedBatches.length) return;
+    if (btn) btn.disabled = true;
+    const authOk = Boolean(state.snapshot?.auth?.authenticated);
+    const autoUpload = authOk && state.planAutoUpload;
+    try {
+      const res = await api("/api/merge/batch-start", {
+        method: "POST",
+        body: JSON.stringify({
+          batches: state.planCachedBatches.map((b) => buildBatchStartPayload(b, autoUpload)),
+        }),
+      });
+      const count = Array.isArray(res.started) ? res.started.length : 0;
+      if (count > 0) toast(t("toastBatchStarted", count));
+      if (Array.isArray(res.errors) && res.errors.length > 0) {
+        toast(res.errors.join("; "), true);
+      }
+      applySnapshot(await api("/api/state"));
+      renderPlanView(true);
+    } catch (err) {
+      toast(err.message, true);
+      if (btn) btn.disabled = false;
+    }
+  }
+
   function renderVideoList() {
     updateCounts();
     updateSelectionBar();
+    renderPlanView(true);
 
     if (els.groupByCompatBtn) {
       els.groupByCompatBtn.classList.toggle("is-active", state.groupByCompat);
@@ -3929,7 +4485,11 @@
   els.sortSelect.addEventListener("change", () => setSort(els.sortSelect.value));
 
   els.toggleMergeDrawerBtn.addEventListener("click", () => {
-    setMergeDrawerOpen(!state.mergeDrawerOpen);
+    const nextOpen = !state.mergeDrawerOpen;
+    if (nextOpen && state.catalogMode === "plan") {
+      setCatalogMode("files", false);
+    }
+    setMergeDrawerOpen(nextOpen);
   });
 
   els.closeMergeDrawerBtn.addEventListener("click", () => {
@@ -4243,6 +4803,78 @@
     }
   });
 
+  if (els.cancelAllMergesBtn) {
+    els.cancelAllMergesBtn.addEventListener("click", async () => {
+      try {
+        await api("/api/merge/cancel?clear_queue=true", { method: "POST" });
+        toast(t("toastMergeCancelled"));
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+  }
+
+  document.querySelectorAll("[data-catalog-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      setCatalogMode(btn.dataset.catalogMode, true);
+    });
+  });
+
+  if (els.planViewContainer) {
+    els.planViewContainer.addEventListener("change", (e) => {
+      const cb = e.target.closest("[data-plan-auto-upload]");
+      if (cb) {
+        state.planAutoUpload = Boolean(cb.checked);
+        localStorage.setItem("studio_t58_plan_auto_upload", state.planAutoUpload ? "1" : "0");
+        if (els.mergeAutoUploadCheckbox) els.mergeAutoUploadCheckbox.checked = state.planAutoUpload;
+        renderPlanView(true);
+      }
+    });
+
+    els.planViewContainer.addEventListener("click", (e) => {
+      const openBtn = e.target.closest("[data-open-id]");
+      if (openBtn) {
+        api(`/api/videos/${Number(openBtn.dataset.openId)}/open`, { method: "POST" }).catch((err) => toast(err.message, true));
+        return;
+      }
+      const uploadMenuBtn = e.target.closest("[data-upload-menu-id]");
+      if (uploadMenuBtn) {
+        const vid = Number(uploadMenuBtn.dataset.uploadMenuId);
+        if (typeof openUploadMenu === "function") openUploadMenu(uploadMenuBtn, [vid]);
+        return;
+      }
+      const exclBtn = e.target.closest("[data-plan-exclude]");
+      if (exclBtn) {
+        state.planExcludedIds.add(Number(exclBtn.dataset.planExclude));
+        renderPlanView(true);
+        return;
+      }
+      if (e.target.closest("[data-plan-reset-excluded]")) {
+        state.planExcludedIds.clear();
+        renderPlanView(true);
+        return;
+      }
+      if (e.target.closest("[data-plan-open-files]")) {
+        setCatalogMode("files", true);
+        return;
+      }
+      const editBtn = e.target.closest("[data-plan-edit]");
+      if (editBtn) {
+        openPlanBatchInDrawer(Number(editBtn.dataset.planEdit));
+        return;
+      }
+      const oneBtn = e.target.closest("[data-plan-start-one]");
+      if (oneBtn) {
+        startSinglePlanBatch(Number(oneBtn.dataset.planStartOne), oneBtn);
+        return;
+      }
+      const allBtn = e.target.closest("[data-plan-start-all]");
+      if (allBtn) {
+        startAllPlanBatches(allBtn);
+      }
+    });
+  }
+
   document.querySelectorAll(".tab").forEach((tab) => {
     tab.addEventListener("click", () => {
       setCatalogFilter(tab.dataset.filter, true);
@@ -4458,7 +5090,9 @@
           container: state.mergeContainer,
           quality: els.mergeQualitySelect.value,
           add_chapters: els.mergeChaptersCheckbox.checked,
-          auto_hide_sources: false,
+          auto_hide_sources: true,
+          auto_upload: Boolean(els.mergeAutoUploadCheckbox?.checked && state.snapshot?.auth?.authenticated),
+          privacy_status: state.snapshot?.config?.privacy_status || null,
         }),
       });
       toast(t("toastMergeStarted", job.output_filename));
@@ -4975,6 +5609,10 @@
       els.mergeModeSelect.value = cfg.merge_mode || "auto";
       els.mergeQualitySelect.value = cfg.merge_quality || "balanced";
       els.mergeChaptersCheckbox.checked = cfg.merge_chapters !== false;
+      if (els.mergeAutoUploadCheckbox) {
+        els.mergeAutoUploadCheckbox.checked = state.planAutoUpload;
+      }
+      updateCatalogModeUI();
       if (cfg.merge_output_dir || cfg.watch_folder) {
         const outDir = cfg.merge_output_dir || cfg.watch_folder;
         els.mergeOutputDirInput.value = outDir;

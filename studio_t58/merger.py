@@ -662,15 +662,19 @@ class MergeManager:
         config_store: ConfigStore,
         app_root: Path | None = None,
         on_change: Callable[[], None] | None = None,
+        on_merge_complete: Callable[[int, str | None], None] | None = None,
     ):
         self.db = db
         self.config_store = config_store
         self.app_root = app_root
         self._on_change = on_change
+        self._on_merge_complete = on_merge_complete
 
         self._lock = threading.RLock()
         self._caps: FFmpegCapabilities | None = None
         self._active: dict[str, Any] | None = None
+        self._queue: list[dict[str, Any]] = []
+        self._job_options: dict[int, dict[str, Any]] = {}
         self._proc: subprocess.Popen[str] | None = None
         self._cancel_event = threading.Event()
         self._listeners: list[Callable[[], None]] = []
@@ -729,12 +733,25 @@ class MergeManager:
         caps = self.get_capabilities(refresh=False)
         with self._lock:
             active_copy = dict(self._active) if self._active is not None else None
+            queued_copy = [
+                {
+                    "job_id": int(entry["job"]["id"]),
+                    "output_filename": entry["final_path"].name,
+                    "parts_count": len(entry["clips"]),
+                    "total_duration_sec": entry["analysis"]["total_duration_sec"],
+                    "effective_mode": entry["effective_mode"],
+                    "auto_upload": bool(entry.get("auto_upload")),
+                }
+                for entry in self._queue
+            ]
             probe_copy = dict(self._probe_state)
             last_result_copy = dict(self._last_result) if self._last_result is not None else None
         return {
             "ffmpeg": caps.to_dict(),
             "active": active_copy,
             "is_rendering": active_copy is not None,
+            "queued": queued_copy,
+            "queued_count": len(queued_copy),
             "probe": probe_copy,
             "last_result": last_result_copy,
         }
@@ -966,6 +983,61 @@ class MergeManager:
             ),
         }
 
+    def _reserve_unique_path(self, out_dir: Path, filename: str) -> Path:
+        with self._lock:
+            reserved = set()
+            if self._active is not None and self._active.get("output_path"):
+                reserved.add(str(Path(self._active["output_path"]).resolve()))
+            for entry in self._queue:
+                reserved.add(str(entry["final_path"].resolve()))
+        candidate = make_unique_path(out_dir, filename)
+        stem = candidate.stem
+        suffix = candidate.suffix
+        idx = 2
+        while str(candidate.resolve()) in reserved:
+            candidate = make_unique_path(out_dir, f"{stem}_{idx}{suffix}")
+            idx += 1
+        return candidate
+
+    def _launch_active_locked(self, entry: dict[str, Any]) -> None:
+        job = entry["job"]
+        clips = entry["clips"]
+        analysis = entry["analysis"]
+        effective_mode = entry["effective_mode"]
+        cont = entry["container"]
+        qual = entry["quality"]
+        final_path = entry["final_path"]
+        auto_upload = bool(entry.get("auto_upload"))
+
+        self._cancel_event.clear()
+        self._active = {
+            "job_id": job["id"],
+            "output_filename": final_path.name,
+            "output_path": str(final_path),
+            "effective_mode": effective_mode,
+            "container": cont,
+            "parts_count": len(clips),
+            "total_duration_sec": analysis["total_duration_sec"],
+            "out_time_sec": 0.0,
+            "percent": 0.0,
+            "fps": 0.0,
+            "speed": "",
+            "output_size": 0,
+            "throughput_bps": 0.0,
+            "eta_seconds": None,
+            "started_at": time.time(),
+            "cancelling": False,
+            "auto_upload": auto_upload,
+        }
+
+        worker = threading.Thread(
+            target=self._run_merge_worker,
+            args=(job, clips, analysis, effective_mode, cont, qual, final_path),
+            name=f"merge-{job['id']}",
+            daemon=True,
+        )
+        worker.start()
+
     def start_merge(
         self,
         *,
@@ -978,13 +1050,17 @@ class MergeManager:
         quality: str = "balanced",
         add_chapters: bool = True,
         auto_hide_sources: bool = True,
+        auto_upload: bool = False,
+        privacy_status: str | None = None,
+        queue_if_busy: bool = False,
     ) -> dict[str, Any]:
-        """Validate inputs, create DB job, and launch background FFmpeg render."""
+        """Validate inputs, create DB job, and launch or queue FFmpeg render."""
         if len(items) < 2:
             raise ValueError("Выбери минимум 2 видео для склейки.")
 
         with self._lock:
-            if self._active is not None:
+            is_busy = self._active is not None
+            if is_busy and not queue_if_busy:
                 raise RuntimeError("Уже идёт рендер другого видео. Дождись окончания или отмени его.")
 
         caps = self.get_capabilities()
@@ -1025,24 +1101,25 @@ class MergeManager:
                 )
             effective_mode = req_mode
 
-        # Disk space hard check before launching FFmpeg
-        try:
-            free_bytes = shutil.disk_usage(out_dir).free
-            min_needed = (
-                int(analysis["total_size_bytes"] * 1.02)
-                if effective_mode == "copy"
-                else max(512 * 1024 * 1024, int(analysis["total_size_bytes"] * 0.25))
-            )
-            if free_bytes < min_needed:
-                raise ValueError(
-                    f"Недостаточно свободного места на диске ({free_bytes / (1024**3):.1f} ГБ доступно, "
-                    f"нужно минимум {min_needed / (1024**3):.1f} ГБ)."
+        # Disk space hard check before launching FFmpeg (re-checked upfront for idle starts)
+        if not is_busy:
+            try:
+                free_bytes = shutil.disk_usage(out_dir).free
+                min_needed = (
+                    int(analysis["total_size_bytes"] * 1.02)
+                    if effective_mode == "copy"
+                    else max(512 * 1024 * 1024, int(analysis["total_size_bytes"] * 0.25))
                 )
-        except OSError:
-            pass
+                if free_bytes < min_needed:
+                    raise ValueError(
+                        f"Недостаточно свободного места на диске ({free_bytes / (1024**3):.1f} ГБ доступно, "
+                        f"нужно минимум {min_needed / (1024**3):.1f} ГБ)."
+                    )
+            except OSError:
+                pass
 
         filename = sanitize_filename(output_name, cont)
-        final_path = make_unique_path(out_dir, filename)
+        final_path = self._reserve_unique_path(out_dir, filename)
         final_title = sanitize_title(title or final_path.stem)
 
         # Persist chosen merge preferences
@@ -1068,57 +1145,82 @@ class MergeManager:
             auto_hide_sources=auto_hide_sources,
         )
 
-        self._cancel_event.clear()
-        active_state = {
-            "job_id": job["id"],
-            "output_filename": final_path.name,
-            "output_path": str(final_path),
+        entry = {
+            "job": job,
+            "clips": clips,
+            "analysis": analysis,
             "effective_mode": effective_mode,
             "container": cont,
-            "parts_count": len(clips),
-            "total_duration_sec": analysis["total_duration_sec"],
-            "out_time_sec": 0.0,
-            "percent": 0.0,
-            "fps": 0.0,
-            "speed": "",
-            "output_size": 0,
-            "throughput_bps": 0.0,
-            "eta_seconds": None,
-            "started_at": time.time(),
-            "cancelling": False,
+            "quality": qual,
+            "final_path": final_path,
+            "auto_upload": auto_upload,
         }
 
         with self._lock:
-            self._active = active_state
+            self._job_options[int(job["id"])] = {
+                "auto_upload": bool(auto_upload),
+                "privacy_status": privacy_status,
+            }
+            if self._active is None:
+                self._launch_active_locked(entry)
+                queued_now = False
+            else:
+                if not queue_if_busy:
+                    self._job_options.pop(int(job["id"]), None)
+                    self.db.update_merge_job_status(
+                        int(job["id"]),
+                        MERGE_STATUS_CANCELLED,
+                        error="Уже идёт рендер другого видео",
+                        completed=True,
+                    )
+                    raise RuntimeError("Уже идёт рендер другого видео. Дождись окончания или отмени его.")
+                self._queue.append(entry)
+                queued_now = True
 
-        worker = threading.Thread(
-            target=self._run_merge_worker,
-            args=(job, clips, analysis, effective_mode, cont, qual, final_path),
-            name=f"merge-{job['id']}",
-            daemon=True,
-        )
-        worker.start()
+        if queued_now:
+            self.db.log_event(
+                "info",
+                f"Пакет добавлен в очередь склейки: {final_path.name} (клипов: {len(clips)})",
+            )
         self._notify()
         return job
 
-    def cancel_active(self) -> bool:
+    def cancel_active(self, *, clear_queue: bool = False) -> bool:
+        cancelled_jobs: list[dict[str, Any]] = []
         with self._lock:
-            if self._active is None:
-                return False
-            self._cancel_event.set()
-            self._active["cancelling"] = True
+            if clear_queue and self._queue:
+                cancelled_jobs = list(self._queue)
+                self._queue.clear()
+                for entry in cancelled_jobs:
+                    self._job_options.pop(int(entry["job"]["id"]), None)
+            has_active = self._active is not None
+            if has_active:
+                self._cancel_event.set()
+                self._active["cancelling"] = True
             proc = self._proc
-        if proc is not None and proc.poll() is None:
+
+        for entry in cancelled_jobs:
+            jid = int(entry["job"]["id"])
+            self.db.update_merge_job_status(
+                jid,
+                MERGE_STATUS_CANCELLED,
+                error="Отменено пользователем",
+                completed=True,
+            )
+
+        if has_active and proc is not None and proc.poll() is None:
             try:
                 proc.terminate()
             except Exception:
                 pass
-        self._notify()
-        return True
+        if has_active or cancelled_jobs:
+            self._notify()
+            return True
+        return False
 
     def shutdown(self) -> None:
         self._probe_stop.set()
-        self.cancel_active()
+        self.cancel_active(clear_queue=True)
 
     def delete_merge_sources(
         self,
@@ -1406,6 +1508,7 @@ class MergeManager:
                 video_id=int(video_row["id"]),
             )
             with self._lock:
+                job_opts = self._job_options.pop(job_id, None)
                 self._last_result = {
                     "job_id": job_id,
                     "status": MERGE_STATUS_DONE,
@@ -1418,6 +1521,14 @@ class MergeManager:
                     "error": None,
                     "finished_at": time.time(),
                 }
+            if job_opts and job_opts.get("auto_upload") and self._on_merge_complete:
+                try:
+                    self._on_merge_complete(
+                        int(video_row["id"]),
+                        job_opts.get("privacy_status"),
+                    )
+                except Exception:
+                    logger.exception("on_merge_complete callback failed for job %s", job_id)
         except Exception as exc:
             logger.exception("Merge job %s failed", job_id)
             if temp_output.exists():
@@ -1433,6 +1544,7 @@ class MergeManager:
             )
             self.db.log_event("error", f"Ошибка склейки {final_path.name}: {exc}")
             with self._lock:
+                self._job_options.pop(job_id, None)
                 self._last_result = {
                     "job_id": job_id,
                     "status": MERGE_STATUS_FAILED,
@@ -1448,6 +1560,10 @@ class MergeManager:
         finally:
             shutil.rmtree(tmp_dir, ignore_errors=True)
             with self._lock:
+                self._job_options.pop(job_id, None)
                 self._proc = None
                 self._active = None
+                if self._queue and not self._probe_stop.is_set():
+                    next_entry = self._queue.pop(0)
+                    self._launch_active_locked(next_entry)
             self._notify()
