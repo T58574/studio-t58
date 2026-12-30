@@ -3202,13 +3202,32 @@
     return `${y}-${mo}-${day}`;
   }
 
+  function getActiveMergeVideoIds() {
+    const ids = new Set();
+    const m = state.snapshot?.merge;
+    if (!m) return ids;
+    const addFrom = (entry) => {
+      if (!entry || !Array.isArray(entry.source_video_ids)) return;
+      for (const id of entry.source_video_ids) {
+        if (id !== null && id !== undefined) ids.add(Number(id));
+      }
+    };
+    addFrom(m.active);
+    if (Array.isArray(m.queued)) {
+      for (const q of m.queued) addFrom(q);
+    }
+    return ids;
+  }
+
   function getPlanEligibleVideos() {
+    const busyIds = getActiveMergeVideoIds();
     return state.videos.filter(
       (v) =>
         !v.hidden &&
         v.exists_on_disk &&
         !v.local_deleted &&
         !v.is_recording &&
+        !busyIds.has(Number(v.id)) &&
         !isMergedOutput(v) &&
         !isAlreadyMergedSource(v) &&
         v.status !== "uploaded" &&
@@ -3400,6 +3419,7 @@
       ffmpegOk,
       isRendering,
       queuedCount,
+      busyMergeIds: [...getActiveMergeVideoIds()].sort((a, b) => a - b),
       quotaRemaining,
       probeRunning,
       autoUpload: state.planAutoUpload,

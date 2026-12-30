@@ -83,12 +83,14 @@ class FFmpegCapabilities:
     available: bool = False
     ffmpeg_bin: str = ""
     ffprobe_bin: str = ""
+    mkvmerge_bin: str = ""
     version: str = ""
     encoders: list[str] = field(default_factory=list)
     has_av1_amf: bool = False
     has_hevc_amf: bool = False
     has_h264_amf: bool = False
     has_libx264: bool = False
+    has_mkvmerge: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -118,6 +120,10 @@ def _candidate_dirs(custom_path: str = "", app_root: Path | None = None) -> list
         local_app = os.environ.get("LOCALAPPDATA", "")
         if local_app:
             dirs.append(Path(local_app) / "Microsoft" / "WinGet" / "Links")
+        for prog_env in ("ProgramFiles", "ProgramFiles(x86)"):
+            prog = os.environ.get(prog_env, "")
+            if prog:
+                dirs.append(Path(prog) / "MKVToolNix")
     return dirs
 
 
@@ -185,16 +191,19 @@ def discover_ffmpeg(
     except Exception:
         pass
 
+    mkvmerge_bin = _find_binary("mkvmerge", app_root=app_root)
     return FFmpegCapabilities(
         available=True,
         ffmpeg_bin=ffmpeg_bin,
         ffprobe_bin=ffprobe_bin,
+        mkvmerge_bin=mkvmerge_bin,
         version=version,
         encoders=encoders,
         has_av1_amf="av1_amf" in encoders,
         has_hevc_amf="hevc_amf" in encoders,
         has_h264_amf="h264_amf" in encoders,
         has_libx264="libx264" in encoders,
+        has_mkvmerge=bool(mkvmerge_bin),
     )
 
 
@@ -500,6 +509,42 @@ def build_ffmetadata_chapters(parts: list[dict[str, Any]]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def build_ogm_chapters(parts: list[dict[str, Any]]) -> str:
+    """Build simple OGM chapter text supported natively by mkvmerge."""
+    lines: list[str] = []
+    for idx, p in enumerate(parts, start=1):
+        start_ms = max(0, int(round(float(p.get("start_offset_sec") or 0.0) * 1000)))
+        hrs = start_ms // 3_600_000
+        rem = start_ms % 3_600_000
+        mins = rem // 60_000
+        rem %= 60_000
+        secs = rem // 1000
+        ms = rem % 1000
+        title = (p.get("chapter_title") or "").strip() or Path(p["source_filename"]).stem
+        title = title.replace("\r", " ").replace("\n", " ")
+        lines.append(f"CHAPTER{idx:02d}={hrs:02d}:{mins:02d}:{secs:02d}.{ms:03d}")
+        lines.append(f"CHAPTER{idx:02d}NAME={title}")
+    return "\n".join(lines) + "\n"
+
+
+def build_mkvmerge_command(
+    *,
+    mkvmerge_bin: str,
+    parts: list[dict[str, Any]],
+    output_temp_path: Path,
+    chapters_file: Path | None,
+) -> list[str]:
+    """Assemble fast lossless MKV append command using mkvmerge."""
+    cmd: list[str] = [mkvmerge_bin, "--gui-mode", "-o", str(output_temp_path)]
+    if chapters_file is not None:
+        cmd.extend(["--chapters", str(chapters_file)])
+    for idx, p in enumerate(parts):
+        if idx > 0:
+            cmd.append("+")
+        cmd.append(str(Path(p["source_path"]).resolve()))
+    return cmd
+
+
 def _escape_concat_path(path: Path) -> str:
     # FFmpeg concat demuxer accepts forward slashes cleanly on Windows & POSIX.
     posix = path.resolve().as_posix()
@@ -535,9 +580,13 @@ def build_ffmpeg_command(
         cmd.extend(["-f", "concat", "-safe", "0", "-i", str(concat_file)])
         if chapters_file is not None:
             cmd.extend(["-i", str(chapters_file), "-map_metadata", "1", "-map_chapters", "1"])
-        cmd.extend(["-map", "0:v", "-map", "0:a?", "-c", "copy"])
-        if container == "mp4":
-            cmd.extend(["-movflags", "+faststart"])
+        cmd.extend(["-map", "0:v", "-map", "0:a?", "-c", "copy", "-max_interleave_delta", "0"])
+        if container == "mkv":
+            cmd.extend(["-reserve_index_space", "512k"])
+        elif container == "mp4":
+            total_sz = sum(int(p.get("source_size") or 0) for p in parts)
+            if total_sz < 4 * 1024 * 1024 * 1024:
+                cmd.extend(["-movflags", "+faststart"])
         cmd.append(str(output_temp_path))
         return cmd
 
@@ -738,6 +787,11 @@ class MergeManager:
                     "job_id": int(entry["job"]["id"]),
                     "output_filename": entry["final_path"].name,
                     "parts_count": len(entry["clips"]),
+                    "source_video_ids": [
+                        int(c["source_video_id"])
+                        for c in entry["clips"]
+                        if c.get("source_video_id") is not None
+                    ],
                     "total_duration_sec": entry["analysis"]["total_duration_sec"],
                     "effective_mode": entry["effective_mode"],
                     "auto_upload": bool(entry.get("auto_upload")),
@@ -1017,6 +1071,11 @@ class MergeManager:
             "effective_mode": effective_mode,
             "container": cont,
             "parts_count": len(clips),
+            "source_video_ids": [
+                int(c["source_video_id"])
+                for c in clips
+                if c.get("source_video_id") is not None
+            ],
             "total_duration_sec": analysis["total_duration_sec"],
             "out_time_sec": 0.0,
             "percent": 0.0,
@@ -1317,34 +1376,53 @@ class MergeManager:
                 f"Начата склейка ({effective_mode}): {final_path.name} (клипов: {len(clips)})",
             )
 
-            if effective_mode == "copy":
-                concat_file = tmp_dir / "concat.txt"
-                concat_lines = [
-                    f"file '{_escape_concat_path(Path(c['source_path']))}'"
-                    for c in clips
-                ]
-                concat_file.write_text("\n".join(concat_lines) + "\n", encoding="utf-8")
-
-            if job.get("add_chapters", 1):
-                chapters_file = tmp_dir / "chapters.ffmeta"
-                chapters_file.write_text(
-                    build_ffmetadata_chapters(clips), encoding="utf-8"
-                )
-
-            cmd = build_ffmpeg_command(
-                ffmpeg_bin=caps.ffmpeg_bin,
-                parts=clips,
-                effective_mode=effective_mode,
-                container=container,
-                quality=quality,
-                target_width=int(analysis["target_width"] or 1920),
-                target_height=int(analysis["target_height"] or 1080),
-                target_fps=int(analysis["target_fps"] or 60),
-                output_temp_path=temp_output,
-                concat_file=concat_file,
-                chapters_file=chapters_file,
+            use_mkvmerge = (
+                effective_mode == "copy"
+                and container == "mkv"
+                and bool(caps.mkvmerge_bin)
             )
-            logger.info("Running FFmpeg merge job %s: %s", job_id, " ".join(cmd))
+            if use_mkvmerge:
+                if job.get("add_chapters", 1):
+                    chapters_file = tmp_dir / "chapters.txt"
+                    chapters_file.write_text(
+                        build_ogm_chapters(clips), encoding="utf-8"
+                    )
+                cmd = build_mkvmerge_command(
+                    mkvmerge_bin=caps.mkvmerge_bin,
+                    parts=clips,
+                    output_temp_path=temp_output,
+                    chapters_file=chapters_file,
+                )
+                logger.info("Running mkvmerge job %s: %s", job_id, " ".join(cmd))
+            else:
+                if effective_mode == "copy":
+                    concat_file = tmp_dir / "concat.txt"
+                    concat_lines = [
+                        f"file '{_escape_concat_path(Path(c['source_path']))}'"
+                        for c in clips
+                    ]
+                    concat_file.write_text("\n".join(concat_lines) + "\n", encoding="utf-8")
+
+                if job.get("add_chapters", 1):
+                    chapters_file = tmp_dir / "chapters.ffmeta"
+                    chapters_file.write_text(
+                        build_ffmetadata_chapters(clips), encoding="utf-8"
+                    )
+
+                cmd = build_ffmpeg_command(
+                    ffmpeg_bin=caps.ffmpeg_bin,
+                    parts=clips,
+                    effective_mode=effective_mode,
+                    container=container,
+                    quality=quality,
+                    target_width=int(analysis["target_width"] or 1920),
+                    target_height=int(analysis["target_height"] or 1080),
+                    target_fps=int(analysis["target_fps"] or 60),
+                    output_temp_path=temp_output,
+                    concat_file=concat_file,
+                    chapters_file=chapters_file,
+                )
+                logger.info("Running FFmpeg merge job %s: %s", job_id, " ".join(cmd))
 
             proc = subprocess.Popen(
                 cmd,
@@ -1373,47 +1451,79 @@ class MergeManager:
 
             assert proc.stdout is not None
             last_notify = 0.0
-            for raw_line in proc.stdout:
-                line = raw_line.strip()
-                if "=" not in line:
-                    continue
-                key, val = line.split("=", 1)
-                with self._lock:
-                    if self._active is None:
+            if use_mkvmerge:
+                for raw_line in proc.stdout:
+                    line = raw_line.strip()
+                    if not line:
                         continue
-                    if key == "out_time_us":
-                        try:
-                            out_sec = max(0.0, int(val) / 1_000_000.0)
-                            self._active["out_time_sec"] = round(out_sec, 2)
-                            pct = min(99.9, (out_sec / total_dur) * 100.0)
-                            self._active["percent"] = round(pct, 1)
-                            elapsed = max(0.1, time.time() - self._active["started_at"])
-                            if out_sec > 1.0:
-                                rate = out_sec / elapsed
-                                rem = max(0.0, total_dur - out_sec)
-                                self._active["eta_seconds"] = int(rem / rate) if rate > 0.01 else None
-                        except ValueError:
-                            pass
-                    elif key == "fps":
-                        try:
-                            self._active["fps"] = round(float(val), 1)
-                        except ValueError:
-                            pass
-                    elif key == "speed":
-                        self._active["speed"] = val.strip()
-                    elif key == "total_size":
-                        try:
-                            out_sz = max(0, int(val))
-                            self._active["output_size"] = out_sz
+                    m = re.search(r"#GUI#progress\s+(\d+)%", line) or re.search(r"Progress:\s*(\d+)%", line)
+                    if m:
+                        pct = min(99.9, max(0.0, float(m.group(1))))
+                        with self._lock:
+                            if self._active is None:
+                                continue
                             elapsed = max(0.25, time.time() - self._active["started_at"])
-                            self._active["throughput_bps"] = round(out_sz / elapsed, 1)
-                        except ValueError:
-                            pass
-                    elif key == "progress":
+                            self._active["percent"] = round(pct, 1)
+                            self._active["out_time_sec"] = round((pct / 100.0) * total_dur, 2)
+                            if pct > 1.0:
+                                rate = pct / elapsed
+                                rem = max(0.0, 100.0 - pct)
+                                self._active["eta_seconds"] = int(rem / rate) if rate > 0.01 else None
+                            try:
+                                if temp_output.exists():
+                                    out_sz = temp_output.stat().st_size
+                                    self._active["output_size"] = out_sz
+                                    self._active["throughput_bps"] = round(out_sz / elapsed, 1)
+                            except OSError:
+                                pass
                         now = time.time()
-                        if now - last_notify >= 0.35 or val == "end":
+                        if now - last_notify >= 0.35 or pct >= 99.0:
                             last_notify = now
                             self._notify()
+                    elif "#GUI#error" in line or line.lower().startswith("error:"):
+                        stderr_lines.append(line)
+            else:
+                for raw_line in proc.stdout:
+                    line = raw_line.strip()
+                    if "=" not in line:
+                        continue
+                    key, val = line.split("=", 1)
+                    with self._lock:
+                        if self._active is None:
+                            continue
+                        if key == "out_time_us":
+                            try:
+                                out_sec = max(0.0, int(val) / 1_000_000.0)
+                                self._active["out_time_sec"] = round(out_sec, 2)
+                                pct = min(99.9, (out_sec / total_dur) * 100.0)
+                                self._active["percent"] = round(pct, 1)
+                                elapsed = max(0.1, time.time() - self._active["started_at"])
+                                if out_sec > 1.0:
+                                    rate = out_sec / elapsed
+                                    rem = max(0.0, total_dur - out_sec)
+                                    self._active["eta_seconds"] = int(rem / rate) if rate > 0.01 else None
+                            except ValueError:
+                                pass
+                        elif key == "fps":
+                            try:
+                                self._active["fps"] = round(float(val), 1)
+                            except ValueError:
+                                pass
+                        elif key == "speed":
+                            self._active["speed"] = val.strip()
+                        elif key == "total_size":
+                            try:
+                                out_sz = max(0, int(val))
+                                self._active["output_size"] = out_sz
+                                elapsed = max(0.25, time.time() - self._active["started_at"])
+                                self._active["throughput_bps"] = round(out_sz / elapsed, 1)
+                            except ValueError:
+                                pass
+                        elif key == "progress":
+                            now = time.time()
+                            if now - last_notify >= 0.35 or val == "end":
+                                last_notify = now
+                                self._notify()
 
             rc = proc.wait()
             stderr_thread.join(timeout=2.0)
@@ -1446,9 +1556,11 @@ class MergeManager:
                     }
                 return
 
-            if rc != 0 or not temp_output.exists():
+            ok_codes = (0, 1) if use_mkvmerge else (0,)
+            if rc not in ok_codes or not temp_output.exists():
+                tool_name = "mkvmerge" if use_mkvmerge else "FFmpeg"
                 tail = " | ".join(stderr_lines[-5:]) if stderr_lines else f"exit code {rc}"
-                raise RuntimeError(f"FFmpeg завершился с ошибкой: {tail}")
+                raise RuntimeError(f"{tool_name} завершился с ошибкой: {tail}")
 
             # Atomic promote from temp to final filename
             temp_output.replace(final_path)

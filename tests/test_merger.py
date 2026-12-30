@@ -614,3 +614,79 @@ def test_merge_queue_cancel_all(tmp_path, monkeypatch):
         assert db.get_merge_job(j1["id"])["status"] == "cancelled"
     finally:
         mm.shutdown()
+
+
+def test_build_mkvmerge_and_fast_ffmpeg_flags(tmp_path):
+    from studio_t58.merger import (
+        build_ffmpeg_command,
+        build_mkvmerge_command,
+        build_ogm_chapters,
+    )
+
+    parts = [
+        {
+            "source_path": str(tmp_path / "a.mp4"),
+            "source_filename": "a.mp4",
+            "source_size": 3 * 1024**3,
+            "start_offset_sec": 0.0,
+            "duration_sec": 65.5,
+            "chapter_title": "Part A",
+        },
+        {
+            "source_path": str(tmp_path / "b.mp4"),
+            "source_filename": "b.mp4",
+            "source_size": 3 * 1024**3,
+            "start_offset_sec": 65.5,
+            "duration_sec": 120.0,
+            "chapter_title": "Part B",
+        },
+    ]
+
+    ogm = build_ogm_chapters(parts)
+    assert "CHAPTER01=00:00:00.000" in ogm
+    assert "CHAPTER01NAME=Part A" in ogm
+    assert "CHAPTER02=00:01:05.500" in ogm
+
+    mm_cmd = build_mkvmerge_command(
+        mkvmerge_bin="mkvmerge",
+        parts=parts,
+        output_temp_path=tmp_path / "out.mkv",
+        chapters_file=tmp_path / "chapters.txt",
+    )
+    assert mm_cmd[0] == "mkvmerge"
+    assert "--gui-mode" in mm_cmd
+    assert "+" in mm_cmd
+    assert "--chapters" in mm_cmd
+
+    ff_mkv = build_ffmpeg_command(
+        ffmpeg_bin="ffmpeg",
+        parts=parts,
+        effective_mode="copy",
+        container="mkv",
+        quality="balanced",
+        target_width=2560,
+        target_height=1440,
+        target_fps=60,
+        output_temp_path=tmp_path / "out.mkv",
+        concat_file=tmp_path / "concat.txt",
+        chapters_file=None,
+    )
+    assert "-max_interleave_delta" in ff_mkv
+    assert "-reserve_index_space" in ff_mkv
+
+    ff_mp4 = build_ffmpeg_command(
+        ffmpeg_bin="ffmpeg",
+        parts=parts,
+        effective_mode="copy",
+        container="mp4",
+        quality="balanced",
+        target_width=2560,
+        target_height=1440,
+        target_fps=60,
+        output_temp_path=tmp_path / "out.mp4",
+        concat_file=tmp_path / "concat.txt",
+        chapters_file=None,
+    )
+    assert "-max_interleave_delta" in ff_mp4
+    # >4 GB total skips +faststart second full-file rewrite
+    assert "+faststart" not in ff_mp4
